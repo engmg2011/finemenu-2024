@@ -19,6 +19,7 @@ class PermissionServices
     const Orders = "orders";
     const Areas = "areas";
     const Seats = "seats";
+    const Coupouns = "coupouns";
     const Settings = "settings";
     const Statistics = "statistics";
 
