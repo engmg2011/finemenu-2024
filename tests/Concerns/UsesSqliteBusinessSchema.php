@@ -90,8 +90,17 @@ trait UsesSqliteBusinessSchema
         Schema::create('orders', function (Blueprint $t) {
             $t->id(); $t->string('orderable_type')->nullable(); $t->unsignedBigInteger('orderable_id')->nullable();
             $t->unsignedBigInteger('user_id')->nullable(); $t->unsignedBigInteger('device_id')->nullable();
+            $t->unsignedBigInteger('business_id')->nullable();
             $t->string('status')->nullable(); $t->boolean('paid')->default(false); $t->text('note')->nullable();
             $t->timestamps();
+        });
+        Schema::create('areas', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('branch_id')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('seats', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('area_id')->nullable(); $t->unsignedBigInteger('business_id')->nullable();
+            $t->unsignedInteger('sort')->default(0);
         });
         Schema::create('order_lines', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('order_id')->nullable(); $t->timestamps();

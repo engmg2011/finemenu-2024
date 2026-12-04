@@ -28,7 +28,7 @@ class PackageAction
 
     public function update($id, array $data): Model
     {
-        $model = tap($this->repository->find($id))
+        $model = tap($this->repository->findOrFail($id))
             ->update($this->process($data));
         $this->localeAction->setLocales($model, $data['locales']);
         return $model;

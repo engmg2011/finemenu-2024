@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 class ConfigurationsController extends Controller
 {
     public function getBusinessConfig($businessId){
-        return response()->json(Business::find($businessId)->configurations);
+        return response()->json(Business::findOrFail($businessId)->configurations);
     }
 
     public function setBusinessConfig(Request $request, $businessId)

@@ -41,7 +41,7 @@ class DietPlanSubscriptionRepository extends BaseRepository implements DietPlanS
 
     public function update($id, array $data): bool
     {
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         if (isset($data['locales']))
             $this->localeAction->setLocales($model, $data['locales']);

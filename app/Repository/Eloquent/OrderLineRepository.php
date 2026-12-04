@@ -107,7 +107,7 @@ class OrderLineRepository extends BaseRepository implements OrderLineRepositoryI
             'total_price' => $model['total_price'],
         ];
 
-        $model = tap(OrderLine::find($model->id))->update([
+        $model = tap(OrderLine::findOrFail($model->id))->update([
             'subtotal_price' => $model['subtotal_price'],
             'total_price' => $model['total_price'],
             'data' => $model['data']
@@ -187,7 +187,7 @@ class OrderLineRepository extends BaseRepository implements OrderLineRepositoryI
 
     public function update($id, array $data): Model
     {
-        $orderLine = tap($this->find($id))
+        $orderLine = tap($this->findOrFail($id))
             ->update($this->process($data));
         $this->processRelations($orderLine, $data);
         return $orderLine;

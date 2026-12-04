@@ -41,7 +41,7 @@ class CarBrandRepository extends BaseRepository implements CarBrandRepositoryInt
 
     public function updateModel($id, array $data): Model
     {
-        $model = $this->model->find($id);
+        $model = $this->model->findOrFail($id);
         $model->update($this->process($data));
         $this->relations($model, $data);
         return $this->get($model->id);

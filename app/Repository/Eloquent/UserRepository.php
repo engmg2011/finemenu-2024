@@ -158,7 +158,7 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
         else
             unset($data['password']);
 
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->processUser($data));
         return User::with('media')->find($model->id);
     }
@@ -364,7 +364,7 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
                 if (is_array($controlData)) {
                     foreach ($controlData as &$control) {
                         if (intval($control['business_id']) === intval($businessId)) {
-                            $user = $this->model->find($id);
+                            $user = $this->model->findOrFail($id);
                             $user->deleted_at = Carbon::now();
                             $user->save();
                             return ["message" => "User deleted successfully"];

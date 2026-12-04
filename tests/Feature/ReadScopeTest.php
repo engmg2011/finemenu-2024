@@ -54,7 +54,7 @@ class ReadScopeTest extends TestCase
     private function order(Branch $branch, ?User $by = null): Order
     {
         $id = DB::table('orders')->insertGetId(['orderable_type' => Branch::class, 'orderable_id' => $branch->id,
-            'user_id' => $by?->id, 'created_at' => now(), 'updated_at' => now()]);
+            'business_id' => $branch->business_id, 'user_id' => $by?->id, 'created_at' => now(), 'updated_at' => now()]);
         return Order::find($id);
     }
 

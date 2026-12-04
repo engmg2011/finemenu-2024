@@ -40,7 +40,7 @@ class InfluencerProductRepository extends BaseRepository implements InfluencerPr
 
     public function updateModel($id, array $data): Model
     {
-        $model = $this->model->find($id);
+        $model = $this->model->findOrFail($id);
         $model->update($this->process($data));
         $this->relations($model, $data);
         return $this->model->find($model->id);

@@ -82,7 +82,7 @@ class CategoryRepository extends BaseRepository implements CategoryRepositoryInt
     public function updateModel($id, array $data): Model
     {
         unset($data['type']);
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         $this->modelRelations($model, $data);
 
@@ -94,7 +94,7 @@ class CategoryRepository extends BaseRepository implements CategoryRepositoryInt
     {
         $sort = 1;
         foreach ($data['sortedIds'] as $id) {
-            $this->model->find($id)->update(['sort' => $sort]);
+            $this->model->findOrFail($id)->update(['sort' => $sort]);
             $sort++;
         }
         if(isset($data['sortedIds'][0]))
@@ -122,7 +122,7 @@ class CategoryRepository extends BaseRepository implements CategoryRepositoryInt
 
     public function destroy($businessId, $id)
     {
-        $this->localeRepository->deleteEntityLocales($this->model->find($id));
+        $this->localeRepository->deleteEntityLocales($this->model->findOrFail($id));
         app(CachingService::class)->clearMenuCache($id);
         return Category::destroy($id);
     }

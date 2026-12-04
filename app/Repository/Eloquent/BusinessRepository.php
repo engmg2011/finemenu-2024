@@ -79,7 +79,7 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
 
     public function updateModel($id, array $data): Model
     {
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         $this->setModelRelations($model, $data);
         return $model;

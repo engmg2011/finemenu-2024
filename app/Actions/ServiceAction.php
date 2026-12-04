@@ -35,7 +35,7 @@ class ServiceAction
 
     public function update($id, array $data): Model
     {
-        $model = tap($this->repository->find($id))
+        $model = tap($this->repository->findOrFail($id))
             ->update($this->process($data));
         $this->relations($model,$data);
         return $this->get($model->id);

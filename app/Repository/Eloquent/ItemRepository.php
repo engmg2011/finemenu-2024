@@ -75,7 +75,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
 
     public function listModel($businessId, $branchId, $conditions = null)
     {
-        $menuId = Branch::select('menu_id')->find($branchId)->menu_id;
+        $menuId = Branch::select('menu_id')->findOrFail($branchId)->menu_id;
         $categoriesIds = Category::where('menu_id', $menuId)->pluck('id')->toArray();
         return $this->model::with(self::$modelRelations)
             ->whereIn('category_id', $categoriesIds)
@@ -85,7 +85,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
 
     public function search($businessId, $branchId, $conditions = null)
     {
-        $menuId = Branch::select('menu_id')->find($branchId)->menu_id;
+        $menuId = Branch::select('menu_id')->findOrFail($branchId)->menu_id;
         $categoriesIds = Category::where('menu_id', $menuId)->pluck('id')->toArray();
         $searchTerm = request('search');
         return $this->model::with(self::$modelRelations)
@@ -175,10 +175,10 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
     public function updateModel($id, array $data): Model
     {
         if (!isset($data['category_id']))
-            $data['category_id'] = Item::find($id)->category_id;
+            $data['category_id'] = Item::findOrFail($id)->category_id;
 
         $businessType = $this->getBusinessType($data['category_id']);
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         $this->relations($model, $data);
 
@@ -270,7 +270,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
             return [$holiday['holidayId'] => ['price' => $holiday['price']]];
         })->toArray();
 
-        $item = $this->model->find($itemId);
+        $item = $this->model->findOrFail($itemId);
         $item->holidays()->sync($holidaysData);
         app(CachingService::class)->clearMenuCache($item->category_id);
         return ['message' => 'Holidays synced successfully.'];

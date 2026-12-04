@@ -48,7 +48,7 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
 
     public function updateLocale($id, array $data)
     {
-        return $this->model->find($id)->update($this->processLocale($data));
+        return $this->model->findOrFail($id)->update($this->processLocale($data));
     }
 
     /**

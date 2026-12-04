@@ -33,7 +33,7 @@ class DiscountRepository extends BaseRepository implements DiscountRepositoryInt
 
     public function updateModel($id, array $data): Model
     {
-        $model = tap($this->find($id))
+        $model = tap($this->findOrFail($id))
             ->update($this->process($data));
         if (isset($data['locales']))
             $this->localeRepository->setLocales($model, $data['locales']);

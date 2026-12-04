@@ -126,7 +126,7 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
         }
 //        app('App\Repository\Eloquent\ReservationRepository')->setReservationCashedData($invoice->reservation_id);
 //        event(new UpdateReservation($invoice->reservation_id));
-        $this->model->find($id)->update($this->process($data));
+        $this->model->findOrFail($id)->update($this->process($data));
 
         AuditService::log(AuditServices::Invoices, $id, "Updated invoice " . $invoice->id,
             $invoice->business_id, $invoice->branch_id);

@@ -37,7 +37,8 @@ class BaseRepository implements EloquentRepositoryInterface
      */
     public function update($id, array $data): bool | Model
     {
-        return $this->model->find($id)->update($id, $data);
+        // was ->update($id, $data), which passed the id as the attributes
+        return $this->model->findOrFail($id)->update($data);
     }
 
     /**
@@ -46,6 +47,11 @@ class BaseRepository implements EloquentRepositoryInterface
      */
     public function find($id): ?Model {
         return $this->model->find($id);
+    }
+
+    /** 404 when missing (or outside the current tenant) instead of a null dereference later. */
+    public function findOrFail($id): Model {
+        return $this->model->findOrFail($id);
     }
 
     /**
@@ -72,7 +78,7 @@ class BaseRepository implements EloquentRepositoryInterface
 
     public function delete($id)
     {
-        return $this->model->find($id)->delete();
+        return $this->model->findOrFail($id)->delete();
     }
 
     public function where($data)

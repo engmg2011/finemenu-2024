@@ -29,7 +29,7 @@ class BookmarkRepository extends BaseRepository implements BookmarkRepositoryInt
 
     public function update($id, $data): Model
     {
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         return $model;
     }

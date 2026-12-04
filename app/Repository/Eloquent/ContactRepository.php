@@ -30,7 +30,7 @@ class ContactRepository extends BaseRepository implements ContactRepositoryInter
 
     public function updateModel($id, array $data): Model
     {
-        return tap($this->model->find($id))
+        return tap($this->model->findOrFail($id))
             ->update($this->process($data));
     }
 

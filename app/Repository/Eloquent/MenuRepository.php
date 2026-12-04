@@ -51,7 +51,7 @@ class MenuRepository extends BaseRepository implements MenuRepositoryInterface
 
     public function updateModel($businessId, $id, array $data): Model
     {
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($businessId, $data));
         $this->relations($model, $data);
         return $this->model->with(MenuRepository::$modelRelations)->find($model->id);
@@ -97,7 +97,7 @@ class MenuRepository extends BaseRepository implements MenuRepositoryInterface
 
     public function destroy($businessId, $id): ?bool
     {
-        $this->model->where(['business_id' => $businessId])->find($id)->locales->map(fn($locale) => $locale->delete());
+        $this->model->where(['business_id' => $businessId])->findOrFail($id)->locales->map(fn($locale) => $locale->delete());
         return $this->delete($id);
     }
 

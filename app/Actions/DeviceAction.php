@@ -39,7 +39,7 @@ class DeviceAction
     public function update($id, array $data): Model
     {
         unset($data['user_id'], $data['token_id']);
-        return tap($this->repository->find($id))
+        return tap($this->repository->findOrFail($id))
             ->update($this->process($data));
     }
 

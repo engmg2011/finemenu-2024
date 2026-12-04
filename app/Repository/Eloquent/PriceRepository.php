@@ -35,7 +35,7 @@ class PriceRepository extends BaseRepository implements PriceRepositoryInterface
 
     public function update($id, $data): Model
     {
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         $this->localeRepository->setLocales($model, $data['locales']);
         return $model;

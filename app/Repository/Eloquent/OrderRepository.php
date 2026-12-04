@@ -96,7 +96,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         if (!count($categoryIds)) return false;
 
         $branchId = request()->route('branchId');
-        $menuId = Branch::find($branchId)->menu_id;
+        $menuId = Branch::findOrFail($branchId)->menu_id;
         $menuIds = Category::whereIn('id', $categoryIds)->pluck('menu_id')->unique()->toArray();
         if (count($menuIds) > 1 || $menuId !== $menuIds[0])
             abort(400, "Wrong Data");
@@ -381,7 +381,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         $this->applyRefundUpdate($order, $data);
 
         // TODO:: check if data['paid']
-        $model = tap($this->model->find($id))
+        $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
         $this->setOrderData($model, $data);
 

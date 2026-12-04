@@ -37,7 +37,7 @@ class AddonAction
 
     public function update($id, array $data): Model
     {
-        $model = tap($this->repository->find($id))
+        $model = tap($this->repository->findOrFail($id))
             ->update($this->process($data));
         if (isset($data['locales']))
             $this->localeRepository->setLocales($model, $data['locales']);

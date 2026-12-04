@@ -66,12 +66,33 @@ use Illuminate\Support\Carbon;
  */
 class Order extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
     use HasFactory, Localizable, Priceable, Discountable;
 
     protected $guarded = ['id'];
 
     protected static function booted(): void
     {
+        // business_id follows the orderable: a branch's business, or the business itself.
+        // While a tenant is set, the branch lookup is scoped, so an order can't be placed
+        // on another business's branch. Package (subscription) orders stay platform level.
+        static::saving(function (Order $order) {
+            if ($order->business_id !== null && !$order->isDirty(['orderable_type', 'orderable_id'])) {
+                return;
+            }
+            if ($order->orderable_type === Branch::class && $order->orderable_id) {
+                $branch = Branch::find($order->orderable_id);
+                if (!$branch) {
+                    if (\App\Tenancy\TenantContext::active())
+                        abort(404, 'Branch not found');
+                    return;
+                }
+                $order->business_id = $branch->business_id;
+            } elseif ($order->orderable_type === Business::class && $order->orderable_id) {
+                $order->business_id = (int) $order->orderable_id;
+            }
+        });
+
         // Covers every way an order becomes paid: Hesabe redirect, Hesabe webhook, staff update.
         static::updated(function (Order $order) {
             if ($order->coupon_code_id && $order->wasChanged('paid') && $order->paid) {

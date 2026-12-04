@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Constants\RolesConstants;
+use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Business;
 use App\Models\Category;
 use App\Models\Holiday;
 use App\Models\Item;
 use App\Models\Menu;
+use App\Models\Order;
+use App\Models\Seat;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Schema\Blueprint;
@@ -155,6 +158,78 @@ class TenantScopeTest extends TestCase
         Sanctum::actingAs($this->ownerA, [], 'sanctum');
         $this->postJson("/api/business/{$this->bizA->id}/holidays/{$holB->id}/delete");
         $this->assertNotNull(Holiday::find($holB->id));
+    }
+
+    // ---- slice 2: 404 instead of 500 ----------------------------------------------------
+
+    public function test_records_of_other_business_are_404_not_500(): void
+    {
+        $itemB = Item::create(['category_id' => $this->catB->id]);
+        Sanctum::actingAs($this->ownerA, [], 'sanctum');
+        $base = "/api/business/{$this->bizA->id}";
+        $this->postJson("$base/categories/{$this->catB->id}", ['sort' => 5])->assertNotFound();
+        $this->postJson("$base/categories/{$this->catB->id}/delete")->assertNotFound();
+        $this->postJson("$base/items/{$itemB->id}", ['sort' => 5])->assertNotFound();
+        $this->postJson("$base/categories/999999", ['sort' => 5])->assertNotFound();
+        $this->assertNotNull(Category::find($this->catB->id));
+    }
+
+    // ---- slice 2: orders and seats carry business_id -------------------------------------
+
+    public function test_order_business_follows_its_branch(): void
+    {
+        $branchB = Branch::where('slug', 'b1')->first();
+        $order = Order::create(['orderable_type' => Branch::class, 'orderable_id' => $branchB->id]);
+        $this->assertSame($this->bizB->id, (int) $order->business_id, 'no tenant: from branch');
+
+        $bizOrder = Order::create(['orderable_type' => Business::class, 'orderable_id' => $this->bizA->id]);
+        $this->assertSame($this->bizA->id, (int) $bizOrder->business_id);
+
+        TenantContext::set($this->bizA->id);
+        $branchA = Branch::where('slug', 'a1')->first();
+        $own = Order::create(['orderable_type' => Branch::class, 'orderable_id' => $branchA->id]);
+        $this->assertSame($this->bizA->id, (int) $own->business_id);
+        $this->expectHttp(404, fn() => Order::create(['orderable_type' => Branch::class, 'orderable_id' => $branchB->id]));
+        $this->assertNull(Order::find($order->id), 'B order hidden from A');
+    }
+
+    public function test_seat_business_follows_its_area(): void
+    {
+        $areaA = Area::create(['business_id' => $this->bizA->id]);
+        $areaB = Area::create(['business_id' => $this->bizB->id]);
+        $seatB = Seat::create(['area_id' => $areaB->id]);
+        $this->assertSame($this->bizB->id, (int) $seatB->business_id);
+
+        TenantContext::set($this->bizA->id);
+        $seatA = Seat::create(['area_id' => $areaA->id]);
+        $this->assertSame($this->bizA->id, (int) $seatA->business_id);
+        $this->expectHttp(404, fn() => Seat::create(['area_id' => $areaB->id]));
+        $this->expectHttp(404, fn() => $seatA->update(['area_id' => $areaB->id]));
+        $this->assertNull(Seat::find($seatB->id));
+    }
+
+    public function test_orders_and_seats_migration_backfills_business(): void
+    {
+        foreach (['orders', 'seats'] as $table) Schema::drop($table);
+        Schema::create('orders', function (Blueprint $t) {
+            $t->id(); $t->string('orderable_type')->nullable(); $t->unsignedBigInteger('orderable_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('seats', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('area_id')->nullable();
+        });
+        $branchB = Branch::where('slug', 'b1')->first();
+        $areaA = Area::create(['business_id' => $this->bizA->id]);
+        $o1 = DB::table('orders')->insertGetId(['orderable_type' => Branch::class, 'orderable_id' => $branchB->id]);
+        $o2 = DB::table('orders')->insertGetId(['orderable_type' => Business::class, 'orderable_id' => $this->bizA->id]);
+        $o3 = DB::table('orders')->insertGetId(['orderable_type' => 'App\\Models\\Package', 'orderable_id' => 1]);
+        $s1 = DB::table('seats')->insertGetId(['area_id' => $areaA->id]);
+
+        (require base_path('database/migrations/2026_12_06_000002_add_business_id_to_orders_and_seats_tables.php'))->up();
+
+        $this->assertSame($this->bizB->id, (int) DB::table('orders')->where('id', $o1)->value('business_id'));
+        $this->assertSame($this->bizA->id, (int) DB::table('orders')->where('id', $o2)->value('business_id'));
+        $this->assertNull(DB::table('orders')->where('id', $o3)->value('business_id'));
+        $this->assertSame($this->bizA->id, (int) DB::table('seats')->where('id', $s1)->value('business_id'));
     }
 
     public function test_tenant_is_cleared_after_the_request(): void
