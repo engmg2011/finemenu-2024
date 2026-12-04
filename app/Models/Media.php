@@ -5,6 +5,7 @@ namespace App\Models;
 
 
 use App\Traits\Localizable;
+use App\Constants\RolesConstants;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,6 +52,91 @@ class Media extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Models media may be attached to, resolved to a business.
+     * Anything outside this list can not be targeted from the API.
+     */
+    public const BUSINESS_MEDIABLES = [
+        Business::class, Category::class, Menu::class, Branch::class,
+        User::class, DietPlan::class, Item::class,
+    ];
+
+    /**
+     * Business a mediable model belongs to, or null when it can't be resolved.
+     */
+    public static function businessIdOf(?Model $model): ?int
+    {
+        if (!$model) return null;
+        if ($model instanceof Business) return (int) $model->id;
+        if ($model instanceof Item) {
+            $category = $model->category;
+            return self::businessIdOf($category);
+        }
+        if ($model instanceof Category) {
+            $id = $model->business_id ?? $model->menu?->business_id;
+            return $id === null ? null : (int) $id;
+        }
+        if (in_array(get_class($model), self::BUSINESS_MEDIABLES, true)
+            && $model->business_id !== null) {
+            return (int) $model->business_id;
+        }
+        return null;
+    }
+
+    private static function isAdmin(User $user): bool
+    {
+        return $user->hasRole(RolesConstants::ADMIN);
+    }
+
+    /**
+     * Can this user attach media to the given mediable (type + id)?
+     */
+    public static function userCanTarget(User $user, ?string $type, $id): bool
+    {
+        if (!$type || !$id || !in_array($type, self::BUSINESS_MEDIABLES, true)) return false;
+        $target = $type::find($id);
+        if (!$target) return false;
+        if (self::isAdmin($user)) return true;
+        $businessId = self::businessIdOf($target);
+        return $businessId !== null && $businessId === (int) $user->business_id;
+    }
+
+    /**
+     * Can this user read / change / delete this media record?
+     */
+    public function isManageableBy(User $user): bool
+    {
+        if (self::isAdmin($user)) return true;
+        if (in_array($this->mediable_type, self::BUSINESS_MEDIABLES, true)) {
+            $businessId = self::businessIdOf($this->mediable);
+            return $businessId !== null && $businessId === (int) $user->business_id;
+        }
+        // Not attached to a known business model: only the uploader
+        return (int) $this->user_id === (int) $user->id;
+    }
+
+    /**
+     * Limit a query to the media the user is allowed to see.
+     */
+    public function scopeManageableBy(Builder $query, User $user): Builder
+    {
+        if (self::isAdmin($user)) return $query;
+        $bid = (int) $user->business_id;
+        return $query->where(function (Builder $q) use ($user, $bid) {
+            $q->where(fn($q) => $q->where('user_id', $user->id)
+                ->whereNotIn('mediable_type', self::BUSINESS_MEDIABLES))
+                ->orWhereHasMorph('mediable', [Business::class], fn($m) => $m->where('id', $bid))
+                ->orWhereHasMorph('mediable', [Menu::class, Branch::class, User::class, DietPlan::class],
+                    fn($m) => $m->where('business_id', $bid))
+                ->orWhereHasMorph('mediable', [Category::class],
+                    fn($m) => $m->where('business_id', $bid)
+                        ->orWhereHas('menu', fn($menu) => $menu->where('business_id', $bid)))
+                ->orWhereHasMorph('mediable', [Item::class],
+                    fn($m) => $m->whereHas('category', fn($c) => $c->where('business_id', $bid)
+                        ->orWhereHas('menu', fn($menu) => $menu->where('business_id', $bid))));
+        });
     }
 
     public function mediable()

@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 use App\Actions\MediaAction;
 use App\Http\Resources\DataResource;
 use App\Jobs\UploadMenuQueue;
+use App\Models\Item;
 use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,28 @@ class MediaController extends Controller
      */
     public function index()
     {
-        return DataResource::collection($this->action->list());
+        return DataResource::collection($this->action->list(auth('sanctum')->user()));
+    }
+
+    /**
+     * Find a media record the current user may manage, 404 otherwise
+     * (404 instead of 403 so ids of other businesses are not revealed).
+     */
+    private function findManageable($id): Media
+    {
+        $media = Media::find($id);
+        if (!$media || !$media->isManageableBy(auth('sanctum')->user())) {
+            abort(404, 'Media not found');
+        }
+        return $media;
+    }
+
+    private function authorizeTarget(array $data): void
+    {
+        if (!Media::userCanTarget(auth('sanctum')->user(),
+            $data['mediable_type'] ?? null, $data['mediable_id'] ?? null)) {
+            abort(403, "you don't have permission to access this resource");
+        }
     }
 
     /**
@@ -36,7 +58,10 @@ class MediaController extends Controller
      */
     public function create(Request $request)
     {
-        return \response()->json($this->action->create($request->all()));
+        $data = $request->all();
+        $this->authorizeTarget($data);
+        $data['user_id'] = auth('sanctum')->id();
+        return \response()->json($this->action->create($data));
     }
 
     /**
@@ -47,6 +72,7 @@ class MediaController extends Controller
      */
     public function show($id)
     {
+        $this->findManageable($id);
         return \response()->json($this->action->get($id));
     }
 
@@ -59,7 +85,17 @@ class MediaController extends Controller
      */
     public function update(Request $request, $id)
     {
-        return \response()->json($this->action->update($id, $request->all()));
+        $media = $this->findManageable($id);
+        $data = $request->all();
+        // The owner and target can't be reassigned to something the user doesn't manage
+        unset($data['user_id']);
+        if (isset($data['mediable_type']) || isset($data['mediable_id'])) {
+            $this->authorizeTarget([
+                'mediable_type' => $data['mediable_type'] ?? $media->mediable_type,
+                'mediable_id' => $data['mediable_id'] ?? $media->mediable_id,
+            ]);
+        }
+        return \response()->json($this->action->update($id, $data));
     }
 
     /**
@@ -70,6 +106,7 @@ class MediaController extends Controller
      */
     public function destroy($id)
     {
+        $this->findManageable($id);
         return \response()->json($this->action->delete($id));
     }
 
@@ -77,11 +114,11 @@ class MediaController extends Controller
     public function postUpload()
     {
         $user_id = auth('sanctum')->user()->id;
-        request()->validate(['file' => 'required|file']);
+        request()->validate(['file' => 'required|file|mimes:jpg,jpeg,png,gif,webp,bmp,avif,heic,mp4,mov,webm,pdf']);
         $file = $this->request->file('file');
         $file_type = $file->getMimeType();
 
-        $file_name = rand(1000, 10000) . '_' . \Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)).".".$file->clientExtension();
+        $file_name = rand(1000, 10000) . '_' . \Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)).".".$file->extension();
         $savePath = $user_id . '/';
         $fixFileName = str_replace(' ', '_', $file_name);
         $fixFileName = preg_replace('/\s+/', '_', $fixFileName);
@@ -120,8 +157,10 @@ class MediaController extends Controller
            'sortedIds' => 'array',
         ]);
         $data = $request->all();
+        $this->assertItemInBusiness($businessId, $itemId);
         $mediaIds = $data['sortedIds'];
-        $dbMediaIds = Media::where('mediable_id', $itemId)
+        $dbMediaIds = Media::where('mediable_type', Item::class)
+            ->where('mediable_id', $itemId)
             ->whereIn('id',$mediaIds)->pluck('id');
         if(count($dbMediaIds) !== count($mediaIds)) {
             abort(400,'Wrong data');
@@ -135,13 +174,23 @@ class MediaController extends Controller
            'deletedIds' => 'array',
         ]);
         $data = $request->all();
+        $this->assertItemInBusiness($businessId, $itemId);
         $mediaIds = $data['deletedIds'];
-        $dbMediaIds = Media::where('mediable_id', $itemId)
+        $dbMediaIds = Media::where('mediable_type', Item::class)
+            ->where('mediable_id', $itemId)
             ->whereIn('id',$mediaIds)->pluck('id');
         if(count($dbMediaIds) !== count($mediaIds)) {
             abort(400,'Wrong data');
         }
         return response()->json($this->action->deleteMultiple($data));
+    }
+
+    private function assertItemInBusiness($businessId, $itemId): void
+    {
+        $item = Item::find($itemId);
+        if (!$item || Media::businessIdOf($item) !== (int) $businessId) {
+            abort(404, 'Item not found');
+        }
     }
 
 }

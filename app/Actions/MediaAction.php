@@ -87,6 +87,14 @@ class MediaAction
 
     public function updateMediaMulti(&$data, &$mediable)
     {
+        // An existing media id may only be re-saved by the model that owns it
+        if (!empty($data['id'])) {
+            $existing = Media::find($data['id']);
+            if ($existing && ($existing->mediable_type !== get_class($mediable)
+                    || (int) $existing->mediable_id !== (int) $mediable->id)) {
+                abort(403, "you don't have permission to access this resource");
+            }
+        }
         $mediaSrc = parse_url($data['src'])['path'];
         $processedData = $this->process($data + ['src' => $mediaSrc, 'type' => 'image']
             + MediaAction::relationMediaFields($mediable));
@@ -99,9 +107,11 @@ class MediaAction
     /**
      * @return mixed
      */
-    public function list()
+    public function list(?User $user = null)
     {
-        return Media::with('locales')->orderByDesc('id')->paginate(request('per-page', 15));
+        $query = Media::with('locales')->orderByDesc('id');
+        if ($user) $query->manageableBy($user);
+        return $query->paginate(request('per-page', 15));
     }
 
     public function get(int $id)
