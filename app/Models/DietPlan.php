@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DietPlan extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable, Priceable, Mediable, Discountable;
     protected $guarded = ['id'];
     protected $hidden = ['updated_at' , 'created_at'];

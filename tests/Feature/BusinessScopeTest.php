@@ -119,7 +119,8 @@ class BusinessScopeTest extends TestCase
         $this->actingAs_($this->ownerA);
         $this->setSettings("/api/business/{$this->bizB->id}/settings/set")->assertForbidden();
         $this->setSettings("/api/business/{$this->bizA->id}/branches/{$this->branchB->id}/settings/set")->assertNotFound();
-        $this->setSettings("/api/business/{$this->bizA->id}/categories/{$catB->id}/settings/set")->assertNotFound();
+        // The tenant scope hides category B entirely, so it is "no data found" (400) like any missing model
+        $this->setSettings("/api/business/{$this->bizA->id}/categories/{$catB->id}/settings/set")->assertStatus(400);
         $this->assertSame(0, Setting::count());
     }
 

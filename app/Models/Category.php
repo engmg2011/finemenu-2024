@@ -52,6 +52,8 @@ use Illuminate\Support\Carbon;
  */
 class Category extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable, Mediable, Discountable, Settable;
 
     protected $guarded = ['id'];

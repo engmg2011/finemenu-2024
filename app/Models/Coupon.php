@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Coupon extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory;
 
     protected $guarded = ['id'];

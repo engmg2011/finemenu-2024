@@ -54,7 +54,8 @@ trait UsesSqliteBusinessSchema
             $t->string('type')->nullable(); $t->integer('sort')->nullable(); $t->timestamps();
         });
         Schema::create('items', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('category_id')->nullable(); $t->timestamps();
+            $t->id(); $t->unsignedBigInteger('category_id')->nullable(); $t->unsignedBigInteger('business_id')->nullable();
+            $t->unsignedBigInteger('user_id')->nullable(); $t->integer('sort')->nullable(); $t->timestamps();
         });
         Schema::create('media', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('user_id')->nullable(); $t->string('src');
@@ -107,6 +108,10 @@ trait UsesSqliteBusinessSchema
             $t->unsignedBigInteger('follower_id')->nullable(); $t->unsignedBigInteger('seat_id')->nullable();
             $t->dateTime('from')->nullable(); $t->dateTime('to')->nullable(); $t->string('status')->nullable();
             $t->text('data')->nullable(); $t->timestamps();
+        });
+        Schema::create('holidays', function (Blueprint $t) {
+            $t->id(); $t->dateTime('from')->nullable(); $t->dateTime('to')->nullable();
+            $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('user_id')->nullable(); $t->timestamps();
         });
         Schema::create('audits', function (Blueprint $t) {
             $t->id(); $t->string('service_type')->nullable(); $t->unsignedBigInteger('service_id')->nullable();

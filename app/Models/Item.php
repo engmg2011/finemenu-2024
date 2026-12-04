@@ -67,11 +67,37 @@ use Illuminate\Support\Carbon;
  */
 class Item extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable, Mediable, Categorizable,
         Priceable, Discountable, Addonable, Reservable, Settable;
 
     protected $guarded = ['id'];
     protected $casts = ['hide' => 'boolean', 'disable_ordering' => 'boolean', 'similar_ids' => 'array'];
+
+    /**
+     * An item belongs to the business of its category. When the category is set or changed,
+     * copy the category's business_id. While a tenant is set, the category must be one of
+     * the tenant's (the scoped lookup finds nothing otherwise), so an item can't be put
+     * into another business's menu.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Item $item) {
+            if (!$item->category_id || (!$item->isDirty('category_id') && $item->business_id !== null)) {
+                return;
+            }
+            $category = Category::with('menu')->find($item->category_id);
+            if (!$category) {
+                if (\App\Tenancy\TenantContext::active())
+                    abort(404, 'Category not found');
+                return;
+            }
+            $businessId = $category->business_id ?? $category->menu?->business_id;
+            if ($businessId !== null)
+                $item->business_id = $businessId;
+        });
+    }
 
     public function user()
     {

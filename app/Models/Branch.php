@@ -39,6 +39,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Branch extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable, Settable, Mediable;
 
     protected $guarded = ['id'];

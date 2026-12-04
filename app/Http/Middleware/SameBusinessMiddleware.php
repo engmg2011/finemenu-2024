@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\BusinessAccess;
+use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  * routes such as POST business/{id} and business/{modelId}/settings.
  * A branch in the URI (the parameter after `branches/`) must belong to that business.
  * Platform admins may access any business.
+ * Sets TenantContext for the rest of the request (see BelongsToTenant).
  */
 class SameBusinessMiddleware
 {
@@ -35,6 +37,13 @@ class SameBusinessMiddleware
             $branchId = $this->paramAfter($route, 'branches');
             if ($branchId !== null) {
                 BusinessAccess::assertBranchInBusiness($branchId, $businessId);
+            }
+            // From here on, models using BelongsToTenant only see this business's rows
+            TenantContext::set($businessId);
+            try {
+                return $next($request);
+            } finally {
+                TenantContext::clear();
             }
         }
         return $next($request);

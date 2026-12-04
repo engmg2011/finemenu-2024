@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Holiday extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable;
     protected $guarded = ['id'];
 

@@ -45,6 +45,8 @@ use Illuminate\Support\Carbon;
  */
 class DietPlanSubscription extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable;
 
     protected $guarded = ['id'];

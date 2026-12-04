@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LandingPage extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable;
 
     protected $guarded = ['id'];

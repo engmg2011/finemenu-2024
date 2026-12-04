@@ -59,6 +59,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Invoice extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory;
 
     protected $guarded = ['id'];

@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Bookmark extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory;
     protected $guarded=['id'];
     protected $hidden = ['user_id' ,'branch_id' , 'business_id'];

@@ -40,6 +40,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Menu extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory, Localizable, Mediable, Settable;
 
     protected $guarded = ['id'];
