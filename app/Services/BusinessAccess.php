@@ -76,6 +76,12 @@ class BusinessAccess
         return false;
     }
 
+    /** Business a model belongs to (Business, Branch, Category, Item, Menu, User, ...), or null. */
+    public static function businessIdOf($model): ?int
+    {
+        return \App\Models\Media::businessIdOf($model);
+    }
+
     /** The user is the platform admin, or the owner of / holds an owner role in the target's business. */
     public static function isPrivilegedAccount(User $target): bool
     {

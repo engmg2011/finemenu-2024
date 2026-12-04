@@ -55,7 +55,8 @@ Route::group(['prefix' => 'features'], function () {
         Route::get('/', [CategoriesController::class, 'featuresCategories']);
         Route::group(['prefix' => '{modelId}'], function () {
             Route::get('/', [CategoriesController::class, 'show']);
-            Route::group(["prefix" => "/settings"], function () {
+            // SetRequestModel picks Category server-side (without it this route always returned 400)
+            Route::group(["prefix" => "/settings", 'middleware' => [SetRequestModel::class]], function () {
                 Route::get('/', [SettingsController::class, 'listSettings']);
             });
         });

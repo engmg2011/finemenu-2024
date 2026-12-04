@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Constants\PermissionActions;
+use App\Constants\PermissionServices;
 use App\Http\Resources\DataResource;
 use App\Repository\BusinessRepositoryInterface;
+use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -70,8 +73,12 @@ class BusinessController extends Controller
      */
     public function update(Request $request, $id)
     {
-        return \response()->json($this->repository->updateModel($id, $request->all() + [
-            "user_id" => auth('sanctum')->user()->id]));
+        if (!BusinessAccess::can(auth('sanctum')->user(), $id, PermissionServices::Business, PermissionActions::Update))
+            abort(403, "You don't have permission to update this business");
+        // Ownership is never changed through this endpoint. It used to set user_id to
+        // whoever made the request, which handed the business to any editor.
+        $data = $request->except(['user_id', 'creator_id']);
+        return \response()->json($this->repository->updateModel($id, $data));
     }
 
     /**

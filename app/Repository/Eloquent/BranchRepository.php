@@ -50,7 +50,10 @@ class BranchRepository extends BaseRepository implements BranchRepositoryInterfa
     public function updateModel($businessId, $id, array $data): Model
     {
         $data['business_id'] = $businessId;
-        $model = $this->model->find($id);
+        // Scoped: an unscoped find let a branch of another business be moved into this one
+        $model = $this->model->where('business_id', $businessId)->find($id);
+        if (!$model)
+            abort(404, 'Branch not found');
         $this->relations($model, $data);
         $model->update($this->process($data));
         return $this->model->with(BranchRepository::$modelRelations)->find($model->id);

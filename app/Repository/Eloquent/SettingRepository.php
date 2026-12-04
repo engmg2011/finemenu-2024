@@ -92,9 +92,15 @@ class SettingRepository extends BaseRepository implements SettingRepositoryInter
     public function updateSetting($relationModel, $data): Model
     {
         $this->setSettable($relationModel, $data);
+        // Only a setting of this model: an unscoped find re-parented any setting id onto it
+        $setting = $this->model->where([
+            'settable_id' => $relationModel->id,
+            'settable_type' => get_class($relationModel),
+        ])->find($data['id']);
+        if (!$setting)
+            abort(400, "No data found!");
         $this->relationsProcess($relationModel, $data);
-        $setting = tap($this->model->find($data['id']))
-            ->update($this->process($data));
+        $setting = tap($setting)->update($this->process($data));
         app(CachingService::class)->clearMenuCache();
         return $setting;
     }

@@ -6,6 +6,8 @@ use App;
 use App\Constants\AuditServices;
 use App\Constants\MobileAppSettings;
 use App\Constants\PaymentConstants;
+use App\Constants\PermissionActions;
+use App\Constants\PermissionServices;
 use App\Http\Resources\DataResource;
 use App\Models\Invoice;
 use App\Models\Order;
@@ -14,6 +16,7 @@ use App\Repository\Eloquent\ReservationRepository;
 use App\Repository\Eloquent\SettingRepository;
 use App\Repository\InvoiceRepositoryInterface;
 use App\Services\AuditService;
+use App\Services\BusinessAccess;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -75,15 +78,35 @@ class InvoicesController extends Controller
     }
 
 
+    /**
+     * Invoice from the URL's business and branch, after checking the branch permission.
+     * 404 for invoices of other branches or businesses.
+     */
+    private function scopedInvoice($id, string $action): Invoice
+    {
+        $businessId = (int) request()->route('businessId');
+        $branchId = (int) request()->route('branchId');
+        if (!BusinessAccess::can(auth('sanctum')->user(), $businessId,
+            PermissionServices::Invoices, $action, $branchId))
+            abort(403, "You don't have permission");
+        $invoice = Invoice::where(['business_id' => $businessId, 'branch_id' => $branchId])->find($id);
+        if (!$invoice)
+            abort(404, 'Invoice not found');
+        return $invoice;
+    }
+
     public function update(Request $request)
     {
-        return \response()->json($this->repository->update(\request()->route('id'), $request->all()));
+        $id = \request()->route('id');
+        $this->scopedInvoice($id, PermissionActions::Update);
+        // An invoice can't be moved to another business or branch
+        return \response()->json($this->repository->update($id, $request->except(['business_id', 'branch_id'])));
     }
 
 
     public function destroy($businessId, $branchId, $id)
     {
-        $invoice = Invoice::find($id);
+        $invoice = $this->scopedInvoice($id, PermissionActions::Delete);
         $reservation_id = $invoice->reservation_id;
         $deleted = $this->repository->delete($id);
         AuditService::log(AuditServices::Invoices, $id,"Deleted invoice " . $invoice->id,

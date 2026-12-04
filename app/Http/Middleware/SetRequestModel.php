@@ -32,8 +32,9 @@ class SetRequestModel
             \request()->merge(['model' => Category::class]);
             return $next($request);
         }
+        // api/features/categories/{id}/settings
         if($request->segment(2) === 'features' && $request->segment(3) === 'categories' &&
-            $request->segment(4) === 'settings' ){
+            $request->segment(5) === 'settings' ){
             \request()->merge(['model' => Category::class]);
             return $next($request);
         }

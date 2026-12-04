@@ -20,7 +20,9 @@ trait UsesSqliteBusinessSchema
 {
     protected function setUpBusinessSchema(array $roles = []): void
     {
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:',
+            // never clear the developer's real response cache from tests
+            'responsecache.cache_store' => 'array']);
         app('db')->purge('sqlite');
 
         Schema::create('users', function (Blueprint $t) {
@@ -42,12 +44,14 @@ trait UsesSqliteBusinessSchema
         });
         foreach (['menus', 'diet_plans'] as $table) {
             Schema::create($table, function (Blueprint $t) {
-                $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
+                $t->id(); $t->unsignedBigInteger('business_id')->nullable();
+                $t->timestamp('last_updated_at')->nullable(); $t->timestamps();
             });
         }
         Schema::create('categories', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('business_id')->nullable();
-            $t->unsignedBigInteger('menu_id')->nullable(); $t->timestamps();
+            $t->unsignedBigInteger('menu_id')->nullable(); $t->unsignedBigInteger('parent_id')->nullable();
+            $t->string('type')->nullable(); $t->integer('sort')->nullable(); $t->timestamps();
         });
         Schema::create('items', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('category_id')->nullable(); $t->timestamps();
@@ -69,6 +73,23 @@ trait UsesSqliteBusinessSchema
         Schema::create('settings', function (Blueprint $t) {
             $t->id(); $t->string('key'); $t->text('data')->nullable(); $t->string('settable_type');
             $t->unsignedInteger('settable_id'); $t->unsignedBigInteger('user_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('invoices', function (Blueprint $t) {
+            $t->id(); $t->decimal('amount', 12, 3)->default(0); $t->text('data')->nullable();
+            $t->string('external_link')->nullable(); $t->string('reference_id')->nullable(); $t->text('note')->nullable();
+            $t->string('type')->nullable(); $t->string('status')->nullable(); $t->timestamp('status_changed_at')->nullable();
+            $t->string('payment_type')->nullable(); $t->unsignedBigInteger('reservation_id')->nullable();
+            $t->unsignedBigInteger('order_id')->nullable(); $t->unsignedBigInteger('order_line_id')->nullable();
+            $t->unsignedBigInteger('invoice_by_id')->nullable(); $t->unsignedBigInteger('invoice_for_id')->nullable();
+            $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('branch_id')->nullable();
+            $t->timestamp('paid_at')->nullable(); $t->timestamp('due_at')->nullable(); $t->text('description')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('audits', function (Blueprint $t) {
+            $t->id(); $t->string('service_type')->nullable(); $t->unsignedBigInteger('service_id')->nullable();
+            $t->text('message')->nullable(); $t->text('request')->nullable(); $t->text('data')->nullable();
+            $t->unsignedBigInteger('user_id')->nullable(); $t->unsignedBigInteger('business_id')->nullable();
+            $t->unsignedBigInteger('branch_id')->nullable(); $t->timestamps();
         });
         Schema::create('login_sessions', function (Blueprint $t) {
             $t->id(); $t->string('login_session')->unique(); $t->unsignedBigInteger('branch_id')->nullable();
