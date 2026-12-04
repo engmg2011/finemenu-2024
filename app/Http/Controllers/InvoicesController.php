@@ -115,7 +115,8 @@ class InvoicesController extends Controller
         $id = \request()->route('id');
         $this->scopedInvoice($id, PermissionActions::Update);
         // An invoice can't be moved to another business or branch
-        return \response()->json($this->repository->update($id, $request->except(['business_id', 'branch_id'])));
+        return \response()->json($this->repository->update($id,
+            $request->except(['business_id', 'branch_id', 'reference_id'])));
     }
 
 

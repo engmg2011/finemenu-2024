@@ -156,7 +156,8 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
 
     public function destroy($id)
     {
-        if(auth()->user()->email !== "eng.mg2011@gmail.com")
+        // Platform admins only (was a hardcoded email address)
+        if (!\App\Services\BusinessAccess::isAdmin(auth('sanctum')->user()))
             abort(403);
 
         $business = Business::with(BusinessRepository::$modelRelations)->find($id);

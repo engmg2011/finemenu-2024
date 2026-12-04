@@ -7,6 +7,8 @@ use App\Constants\PermissionActions;
 use App\Constants\PermissionsConstants;
 use App\Constants\PermissionServices;
 use App\Constants\RolesConstants;
+use App\Constants\UserTypes;
+use App\Services\BusinessAccess;
 use App\Models\Business;
 use App\Models\User;
 use App\Repository\PermissionRepositoryInterface;
@@ -44,6 +46,48 @@ class PermissionRepository extends BaseRepository implements PermissionRepositor
     public function getPermissionName($businessName, $role, $id): string
     {
         return $businessName . '.' . $role . '.' . $id;
+    }
+
+    /**
+     * What each QR-login sub-user type may do on its branch.
+     * They used to get the bare `branch.{id}` permission, which with wildcard permissions
+     * enabled means every action on the branch (users, settings, permissions, ...).
+     */
+    public const SUB_USER_PERMISSIONS = [
+        UserTypes::SUPERVISOR => [
+            'orders.*', 'reservations.*', 'invoices.*',
+            'users.read', 'users.create', 'users.update',
+            'items.read', 'holidays.read', 'areas.read', 'seats.read', 'services.read',
+            'statistics.read', 'coupouns.read',
+        ],
+        UserTypes::CASHIER => ['orders.*', 'invoices.*', 'reservations.read', 'items.read', 'users.read', 'users.create'],
+        UserTypes::KITCHEN => ['orders.read', 'orders.update', 'items.read'],
+        UserTypes::DRIVER => ['orders.read', 'orders.update'],
+    ];
+
+    /** Explicit branch permission names for a sub-user type (`orders.*` expanded to each action). */
+    public static function subUserPermissionNames($branchId, string $type): array
+    {
+        $names = [];
+        foreach (self::SUB_USER_PERMISSIONS[$type] ?? [] as $entry) {
+            [$service, $action] = explode('.', $entry);
+            $actions = $action === '*' ? array_values(PermissionActions::getConstants()) : [$action];
+            foreach ($actions as $a) {
+                $names[] = PermissionsConstants::Branch . ".$branchId.$service.$a";
+            }
+        }
+        return $names;
+    }
+
+    /** Give a sub-user exactly its type's permissions on the branch (replacing any it had). */
+    public function grantSubUserPermissions($branchId, User $user, string $type): void
+    {
+        $names = self::subUserPermissionNames($branchId, $type);
+        foreach ($names as $name) {
+            Permission::findOrCreate($name, 'web');
+        }
+        $user->syncPermissions($names);
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 
     public function createBranchPermission($branchId, $assignUser = null)
@@ -139,8 +183,8 @@ class PermissionRepository extends BaseRepository implements PermissionRepositor
         $businessId = (int)request()->route('businessId');
 
         if(!$applyAll){
-            if (auth('sanctum')->user()->email !== "eng.mg2011" . "@gmail.com" &&
-                auth('sanctum')->user()->id !== Business::find($businessId)->user_id) {
+            if (!BusinessAccess::isAdmin(auth('sanctum')->user()) &&
+                !BusinessAccess::isOwner(auth('sanctum')->user(), $businessId)) {
                 abort(403, "Not permitted");
             }
         }

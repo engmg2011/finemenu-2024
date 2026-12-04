@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\DeviceAction;
 use App\Http\Resources\DataResource;
+use App\Models\Device;
+use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -22,9 +24,29 @@ class DevicesController extends Controller
      *
      * @return AnonymousResourceCollection
      */
+    /**
+     * Devices hold the OneSignal push token, so each user sees and changes only their own
+     * (platform admins: all). The api/devices routes used to expose every business's devices.
+     */
+    private function ownDevice(): Device
+    {
+        $user = auth('sanctum')->user();
+        $query = Device::query();
+        if (!BusinessAccess::isAdmin($user))
+            $query->where('user_id', $user->id);
+        $device = $query->find(request()->route('id'));
+        if (!$device)
+            abort(404, 'Device not found');
+        return $device;
+    }
+
     public function index()
     {
-        return DataResource::collection($this->action->list());
+        $user = auth('sanctum')->user();
+        if (BusinessAccess::isAdmin($user))
+            return DataResource::collection($this->action->list());
+        return DataResource::collection(
+            Device::where('user_id', $user->id)->orderByDesc('id')->paginate(request('per-page', 15)));
     }
 
     /**
@@ -44,9 +66,9 @@ class DevicesController extends Controller
      * @param  int  $id
      * @return JsonResponse
      */
-    public function show($id)
+    public function show()
     {
-        return response()->json($this->action->get($id));
+        return response()->json($this->ownDevice());
     }
 
     /**
@@ -58,7 +80,7 @@ class DevicesController extends Controller
      */
     public function update(Request $request, $id)
     {
-        return response()->json($this->action->update($request->route('id'),$request->all()));
+        return response()->json($this->action->update($this->ownDevice()->id, $request->all()));
     }
 
     /**
@@ -67,8 +89,8 @@ class DevicesController extends Controller
      * @param  int  $id
      * @return JsonResponse
      */
-    public function destroy($id)
+    public function destroy()
     {
-        return response()->json($this->action->destroy($id));
+        return response()->json($this->action->destroy($this->ownDevice()->id));
     }
 }

@@ -62,7 +62,8 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         if (isset($data['invoices'])) {
             $isAdmin = $currentUser->hasAnyRole([RolesConstants::ADMIN, RolesConstants::BUSINESS_OWNER,
                 RolesConstants::BRANCH_MANAGER, RolesConstants::CASHIER]);
-            $isBranchAdmin = $branchId && $currentUser->hasAnyPermission(PermissionsConstants::Branch . '.' . $branchId);
+            $isBranchAdmin = $branchId && $currentUser->checkPermissionTo(
+                    PermissionsConstants::Branch . '.' . $branchId . '.' . PermissionServices::Invoices . '.' . PermissionActions::Create);
             if ($isAdmin || $isBranchAdmin) {
                 $this->invoiceRepository->setForReservation($model, $data['invoices']);
             }

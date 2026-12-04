@@ -223,7 +223,7 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
             'is_employee' => true,
         ]);
         $subUser->assignRole($userType);
-        $this->permissionRepository->createBranchPermission($branchId, $subUser);
+        $this->permissionRepository->grantSubUserPermissions($branchId, $subUser, $userType);
         return $subUser;
     }
 
@@ -239,14 +239,15 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
      */
     public function subUserDevice(Request $request, $subUser, $authToken, $branchSlug): Device
     {
-        $branchId = \request()->route('modelId');
+        $branchId = \request()->route('branchId');
         $type = $request->input('type');
 
         $deviceName = $request->input('device_name');
         if (!$deviceName)
             $deviceName = $branchSlug . '-' . random_int(1000, 9999);
 
-        return Device::updateOrCreate(['device_name' => $deviceName], [
+        // Matched by name *and* user: by name alone any login could take over another device row
+        return Device::updateOrCreate(['device_name' => $deviceName, 'user_id' => $subUser->id], [
             'token_id' => $authToken->accessToken->id,
             'user_id' => $subUser->id,
             'branch_id' => $branchId,
@@ -277,7 +278,8 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
         if (!$deviceName)
             $deviceName = strtolower(str_replace(' ', '_', $user->name)) . '-' . random_int(1000, 9999);
 
-        return Device::updateOrCreate(['device_name' => $deviceName], [
+        // Matched by name *and* user: by name alone any login could take over another device row
+        return Device::updateOrCreate(['device_name' => $deviceName, 'user_id' => $user->id], [
             'token_id' => $authToken->accessToken->id,
             'user_id' => $user->id,
             'device_name' => $deviceName,

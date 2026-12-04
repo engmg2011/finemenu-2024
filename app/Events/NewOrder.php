@@ -46,7 +46,11 @@ class NewOrder implements ShouldBroadcast
 
         $permissionName = PermissionsConstants::Branch . '.' . $this->branchId;
         try {
-            $adminIds = User::permission($permissionName)->pluck('id');
+            // Holders of the whole branch, or of orders.read on it (QR sub-users have explicit permissions)
+            $permissionIds = \Spatie\Permission\Models\Permission::whereIn('name', [
+                $permissionName, $permissionName . '.orders.read',
+            ])->pluck('id');
+            $adminIds = User::whereHas('permissions', fn($q) => $q->whereIn('id', $permissionIds))->pluck('id');
             $devices = new Collection(Device::class);
             foreach ($adminIds as $id) {
                 $device = Device::whereNotNull('onesignal_token')

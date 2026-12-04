@@ -60,11 +60,27 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
             ->paginate(request('per-page', 15));
     }
 
+    /**
+     * Public invoice pages and payment links are addressed by this id, so it must not be
+     * guessable (it used to be uniqid(), i.e. the creation time in hex).
+     */
+    public static function newReferenceId(): string
+    {
+        $alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        do {
+            $id = '';
+            for ($i = 0; $i < 16; $i++) {
+                $id .= $alphabet[random_int(0, 35)];
+            }
+        } while (Invoice::where('reference_id', $id)->exists());
+        return $id;
+    }
+
     public function create(array $data): Model
     {
         $data['branch_id'] = request()->route('branchId');
         $data['business_id'] = request()->route('businessId');
-        $data['reference_id'] = strtoupper(uniqid());
+        $data['reference_id'] = self::newReferenceId();
         $data['invoice_by_id'] = auth('sanctum')->user()->id;
         $data['invoice_for_id'] = $data['invoice_for_id'] ?? auth('sanctum')->user()->id;
         $data['data'] = [];
@@ -137,8 +153,14 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
 
             $invoiceData['invoice_for_id'] = $reservation->reserved_for_id;
 
-            if (isset($invoice['id']) && $invoice['id'])
+            if (isset($invoice['id']) && $invoice['id']) {
+                // Only invoices of this reservation: the id comes from the request, and an
+                // unscoped update let a reservation edit any invoice of any business
+                if (!Invoice::where('reservation_id', $reservation->id)->whereKey($invoice['id'])->exists())
+                    abort(404, 'Invoice not found');
+                unset($invoiceData['business_id'], $invoiceData['branch_id'], $invoiceData['reference_id']);
                 $this->update($invoice['id'], $invoiceData);
+            }
             else
                 $this->create($invoiceData);
         }
