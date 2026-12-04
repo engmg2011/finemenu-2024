@@ -13,7 +13,8 @@ return [
      *  You can provide your own class given that it implements the
      *  CacheProfile interface.
      */
-    'cache_profile' => Spatie\ResponseCache\CacheProfiles\CacheAllSuccessfulGetRequests::class,
+    // Keys include the tenant and its cache generation, so one business can be cleared alone
+    'cache_profile' => App\Tenancy\TenantCacheProfile::class,
 
     /*
      *  Optionally, you can specify a header that will force a cache bypass.

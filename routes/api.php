@@ -266,7 +266,9 @@ Route::get('sendOS', function () {
 
 Route::get('car-brands', [WebAppController::class, 'carBrands']);
 
+// Clears every business's cached responses: platform admins only (it used to be public)
 Route::get('purge-cache', function (ResponseCache $responseCache) {
-//    $responseCache->forget('/api/webapp/branches/shalehi');
-    app(\Spatie\ResponseCache\ResponseCache::class)->clear();
-});
+    if (!\App\Services\BusinessAccess::isAdmin(auth('sanctum')->user()))
+        abort(403);
+    $responseCache->clear();
+})->middleware('auth:sanctum');

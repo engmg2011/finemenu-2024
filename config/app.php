@@ -179,6 +179,7 @@ return [
         //Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider::class,
         App\Providers\TelescopeServiceProvider::class,
         App\Providers\RepositoryServiceProvider::class,
+        App\Providers\TenancyServiceProvider::class,
         Spatie\Permission\PermissionServiceProvider::class,
 //        NotificationChannels\OneSignal\OneSignalServiceProvider::class,
 //        SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class,
