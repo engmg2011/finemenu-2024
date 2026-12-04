@@ -8,11 +8,8 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Models\Media;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
+use Tests\Concerns\UsesSqliteBusinessSchema;
 use Tests\TestCase;
 
 /**
@@ -22,6 +19,8 @@ use Tests\TestCase;
  */
 class MediaAccessTest extends TestCase
 {
+    use UsesSqliteBusinessSchema;
+
     private User $ownerA;
     private User $ownerB;
     private Media $mediaA;
@@ -31,14 +30,7 @@ class MediaAccessTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
-        app('db')->purge('sqlite');
-        $this->createSchema();
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-        foreach ([RolesConstants::ADMIN, RolesConstants::BUSINESS_OWNER] as $r) {
-            Role::create(['name' => $r, 'guard_name' => 'web']);
-        }
+        $this->setUpBusinessSchema([RolesConstants::ADMIN, RolesConstants::BUSINESS_OWNER]);
         $a = Business::create(['name' => 'A', 'user_id' => 1]);
         $b = Business::create(['name' => 'B', 'user_id' => 2]);
         $this->ownerA = $this->makeUser('a@test.dev', $a->id, RolesConstants::BUSINESS_OWNER);
@@ -50,70 +42,6 @@ class MediaAccessTest extends TestCase
         $itemB = Item::create(['category_id' => $catB->id]);
         $this->mediaA = $this->makeMedia($this->itemA, $this->ownerA);
         $this->mediaB = $this->makeMedia($itemB, $this->ownerB);
-    }
-
-    private function createSchema(): void
-    {
-        Schema::create('users', function (Blueprint $t) {
-            $t->id(); $t->string('name'); $t->string('email')->unique(); $t->string('password');
-            $t->string('phone')->nullable(); $t->unsignedBigInteger('business_id')->nullable();
-            $t->text('control')->nullable(); $t->timestamps();
-        });
-        Schema::create('business', function (Blueprint $t) {
-            $t->id(); $t->string('name'); $t->unsignedBigInteger('user_id'); $t->timestamps();
-        });
-        Schema::create('menus', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
-        });
-        foreach (['branches', 'diet_plans'] as $table) {
-            Schema::create($table, function (Blueprint $t) {
-                $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
-            });
-        }
-        Schema::create('categories', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('business_id')->nullable();
-            $t->unsignedBigInteger('menu_id')->nullable(); $t->timestamps();
-        });
-        Schema::create('items', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('category_id')->nullable(); $t->timestamps();
-        });
-        Schema::create('media', function (Blueprint $t) {
-            $t->id(); $t->unsignedBigInteger('user_id')->nullable(); $t->string('src');
-            $t->string('type')->default('image'); $t->string('mediable_type');
-            $t->unsignedInteger('mediable_id'); $t->integer('sort')->nullable(); $t->timestamps();
-        });
-        Schema::create('personal_access_tokens', function (Blueprint $t) {
-            $t->id(); $t->morphs('tokenable'); $t->string('name'); $t->string('token', 64)->unique();
-            $t->text('abilities')->nullable(); $t->timestamp('last_used_at')->nullable();
-            $t->timestamp('expires_at')->nullable(); $t->timestamps();
-        });
-        Schema::create('localization', function (Blueprint $t) {
-            $t->id(); $t->string('localizable_type'); $t->unsignedBigInteger('localizable_id');
-            $t->string('locale')->nullable(); $t->string('name')->nullable();
-            $t->text('description')->nullable(); $t->timestamps();
-        });
-        Schema::create('permissions', function (Blueprint $t) {
-            $t->id(); $t->string('name'); $t->string('guard_name'); $t->timestamps();
-        });
-        Schema::create('roles', function (Blueprint $t) {
-            $t->id(); $t->string('name'); $t->string('guard_name'); $t->timestamps();
-        });
-        Schema::create('model_has_permissions', function (Blueprint $t) {
-            $t->unsignedBigInteger('permission_id'); $t->string('model_type'); $t->unsignedBigInteger('model_id');
-        });
-        Schema::create('model_has_roles', function (Blueprint $t) {
-            $t->unsignedBigInteger('role_id'); $t->string('model_type'); $t->unsignedBigInteger('model_id');
-        });
-        Schema::create('role_has_permissions', function (Blueprint $t) {
-            $t->unsignedBigInteger('permission_id'); $t->unsignedBigInteger('role_id');
-        });
-    }
-
-    private function makeUser(string $email, int $businessId, string $role): User
-    {
-        $u = User::create(['name' => $email, 'email' => $email, 'password' => 'x', 'business_id' => $businessId]);
-        $u->assignRole($role);
-        return $u;
     }
 
     private function makeMedia($mediable, User $uploader): Media

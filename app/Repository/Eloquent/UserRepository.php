@@ -10,6 +10,7 @@ use App\Models\Device;
 use App\Models\LoginSession;
 use App\Models\User;
 use App\Repository\UserRepositoryInterface;
+use App\Services\BusinessAccess;
 use App\Services\QrService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -163,13 +164,19 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
     }
 
 
+    const LOGIN_QR_TTL_MINUTES = 15;
+
     public function createLoginQr($businessId, $branchId)
     {
         // Generate a login token (for demonstration, use a random string)
         $token = bin2hex(random_bytes(16));
 
-        LoginSession::create(['login_session' => $token,
-            'valid_until' => Carbon::now()->addMinutes(15)]);
+        LoginSession::create([
+            'login_session' => $token,
+            'branch_id' => $branchId,
+            'valid_until' => Carbon::now()->toDateString(),
+            'expires_at' => Carbon::now()->addMinutes(self::LOGIN_QR_TTL_MINUTES),
+        ]);
 
         // Generate the QR code with the login token
         $content = route('login.qr', ['token' => $token,
@@ -295,10 +302,17 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
             return response()->json(['message' => 'Invalid QR code'], 401);
 
         $branchId = \request()->route('branchId');
+        $businessId = \request()->route('businessId');
         $token = $request->input('token');
         $type = $request->input('type');
+        // The branch in the URL must belong to the business in the URL,
+        // and the token must have been issued for this branch and not be expired.
+        if (!BusinessAccess::branchInBusiness($branchId, $businessId))
+            return response()->json(['message' => 'Invalid QR Login code'], 400);
         $loginSession = LoginSession::where('login_session', $token)
-            ->where('valid_until', '<', Carbon::now())->first();
+            ->where('branch_id', $branchId)
+            ->where('expires_at', '>', Carbon::now())
+            ->first();
         // Validate the token (you can add your own validation logic here)
         if (!$loginSession)
             return response()->json(['message' => 'Invalid QR Login code'], 400);

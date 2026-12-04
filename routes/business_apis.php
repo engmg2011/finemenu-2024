@@ -297,12 +297,16 @@ Route::group(['prefix' => 'business', 'middleware' =>
 });
 
 // no auth
+// Never put full user listings here: they expose emails and phones of any business.
+// `employees` only returns id, name and photo. (The old public `GET /` and
+// `GET branches/{branchId}` user lists were removed; the second one also shadowed
+// the authenticated BranchesController@show route.)
 Route::group(['middleware' => 'throttle:1000,1', 'prefix' => 'business/{businessId}/'], function () {
-    Route::get('/', [UsersController::class, 'index']);
     Route::get('config', [ConfigurationsController::class, 'getBusinessConfig']);
     Route::get('/employees', [UsersController::class, 'employees']);
     Route::group(['prefix' => 'branches/{branchId}'], function () {
-        Route::get('/', [UsersController::class, 'index']);
-        Route::get('login-qr', [UsersController::class, 'loginByQr'])->name('login.qr');
+        Route::get('login-qr', [UsersController::class, 'loginByQr'])
+            ->middleware('throttle:20,1')
+            ->name('login.qr');
     });
 });

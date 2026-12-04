@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Concerns;
+
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+/**
+ * In-memory SQLite with just the tables the tenancy tests touch.
+ * The real migration set is MySQL-only, so it is not run here; keep the
+ * columns below in step with the migrations they mirror.
+ *
+ * Run with Xdebug off, otherwise a listening IDE pauses PHP on the first line:
+ *   XDEBUG_MODE=off DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit tests/Feature
+ */
+trait UsesSqliteBusinessSchema
+{
+    protected function setUpBusinessSchema(array $roles = []): void
+    {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        app('db')->purge('sqlite');
+
+        Schema::create('users', function (Blueprint $t) {
+            $t->id(); $t->string('name'); $t->string('email')->unique(); $t->string('password');
+            $t->string('phone')->nullable(); $t->string('currency')->nullable(); $t->string('type')->nullable();
+            $t->unsignedBigInteger('business_id')->nullable(); $t->text('control')->nullable();
+            $t->boolean('dashboard_access')->default(false); $t->boolean('is_employee')->default(false);
+            $t->string('registration_source')->nullable(); $t->unsignedBigInteger('created_by_user_id')->nullable();
+            $t->timestamp('email_verified_at')->nullable(); $t->timestamp('phone_verified_at')->nullable();
+            $t->string('profile_photo_path')->nullable(); $t->timestamp('deleted_at')->nullable();
+            $t->rememberToken(); $t->timestamps();
+        });
+        Schema::create('business', function (Blueprint $t) {
+            $t->id(); $t->string('name'); $t->unsignedBigInteger('user_id'); $t->string('slug')->nullable();
+            $t->string('type')->nullable(); $t->boolean('app_hidden')->default(false); $t->timestamps();
+        });
+        Schema::create('branches', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->string('slug')->nullable(); $t->timestamps();
+        });
+        foreach (['menus', 'diet_plans'] as $table) {
+            Schema::create($table, function (Blueprint $t) {
+                $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
+            });
+        }
+        Schema::create('categories', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('business_id')->nullable();
+            $t->unsignedBigInteger('menu_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('items', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('category_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('media', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('user_id')->nullable(); $t->string('src');
+            $t->string('type')->default('image'); $t->string('mediable_type');
+            $t->unsignedInteger('mediable_id'); $t->integer('sort')->nullable(); $t->timestamps();
+        });
+        Schema::create('localization', function (Blueprint $t) {
+            $t->id(); $t->string('localizable_type'); $t->unsignedBigInteger('localizable_id');
+            $t->string('locale')->nullable(); $t->string('name')->nullable();
+            $t->text('description')->nullable(); $t->timestamps();
+        });
+        Schema::create('contacts', function (Blueprint $t) {
+            $t->id(); $t->string('contactable_type'); $t->unsignedBigInteger('contactable_id');
+            $t->string('key')->nullable(); $t->text('value')->nullable(); $t->timestamps();
+        });
+        Schema::create('settings', function (Blueprint $t) {
+            $t->id(); $t->string('key'); $t->text('data')->nullable(); $t->string('settable_type');
+            $t->unsignedInteger('settable_id'); $t->unsignedBigInteger('user_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('login_sessions', function (Blueprint $t) {
+            $t->id(); $t->string('login_session')->unique(); $t->unsignedBigInteger('branch_id')->nullable();
+            $t->date('valid_until'); $t->dateTime('expires_at')->nullable(); $t->timestamps();
+        });
+        Schema::create('devices', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('token_id')->nullable(); $t->unsignedBigInteger('user_id')->nullable();
+            $t->unsignedBigInteger('branch_id')->nullable(); $t->string('type')->nullable();
+            $t->string('device_name')->nullable(); $t->text('os')->nullable(); $t->text('onesignal_token')->nullable();
+            $t->string('version')->nullable(); $t->text('info')->nullable(); $t->timestamp('last_active')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('personal_access_tokens', function (Blueprint $t) {
+            $t->id(); $t->morphs('tokenable'); $t->string('name'); $t->string('token', 64)->unique();
+            $t->text('abilities')->nullable(); $t->timestamp('last_used_at')->nullable();
+            $t->timestamp('expires_at')->nullable(); $t->timestamps();
+        });
+        Schema::create('permissions', function (Blueprint $t) {
+            $t->id(); $t->string('name'); $t->string('guard_name'); $t->timestamps();
+        });
+        Schema::create('roles', function (Blueprint $t) {
+            $t->id(); $t->string('name'); $t->string('guard_name'); $t->timestamps();
+        });
+        Schema::create('model_has_permissions', function (Blueprint $t) {
+            $t->unsignedBigInteger('permission_id'); $t->string('model_type'); $t->unsignedBigInteger('model_id');
+        });
+        Schema::create('model_has_roles', function (Blueprint $t) {
+            $t->unsignedBigInteger('role_id'); $t->string('model_type'); $t->unsignedBigInteger('model_id');
+        });
+        Schema::create('role_has_permissions', function (Blueprint $t) {
+            $t->unsignedBigInteger('permission_id'); $t->unsignedBigInteger('role_id');
+        });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        foreach ($roles as $role) {
+            Role::create(['name' => $role, 'guard_name' => 'web']);
+        }
+    }
+
+    protected function makeUser(string $email, ?int $businessId, ?string $role = null, array $extra = []): User
+    {
+        $user = User::create(['name' => $email, 'email' => $email, 'password' => bcrypt('secret-123'),
+                'business_id' => $businessId] + $extra);
+        if ($role) $user->assignRole($role);
+        return $user;
+    }
+}

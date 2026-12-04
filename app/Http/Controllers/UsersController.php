@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\RegistrationSource;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Constants\PermissionActions;
+use App\Constants\PermissionServices;
 use App\Http\Resources\DataResource;
 use App\Models\Category;
 use App\Models\User;
 use App\Repository\UserRepositoryInterface;
+use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -84,7 +87,50 @@ class UsersController extends Controller
     public function show()
     {
         $id = request()->route('userId');
+        $businessId = request()->route('businessId');
+        $authUser = auth('sanctum')->user();
+        $target = User::find($id);
+        // Only users of this business (or yourself) can be read through the business route
+        if (!$target || ((int) $target->id !== (int) $authUser->id
+                && !BusinessAccess::isAdmin($authUser)
+                && !BusinessAccess::userInBusiness($target, $businessId))) {
+            abort(404, 'User not found');
+        }
         return \response()->json($this->userRepository->get($id));
+    }
+
+    /**
+     * Fields a user may change on their own account.
+     * business_id, dashboard_access, is_employee, *_verified_at, registration_source and
+     * created_by_user_id are never taken from the request: changing business_id would move
+     * the account into another business, and the verified flags would skip verification.
+     */
+    private const SELF_EDITABLE = ['name', 'email', 'phone', 'currency', 'password'];
+    private const MANAGER_EDITABLE = ['name', 'email', 'phone', 'currency', 'password', 'is_employee'];
+
+    /**
+     * Who may update $target, and which fields. Aborts when not allowed.
+     */
+    private function editableFieldsFor(User $authUser, User $target, $businessId): array
+    {
+        if ((int) $authUser->id === (int) $target->id)
+            return self::SELF_EDITABLE;
+
+        if (BusinessAccess::isAdmin($authUser))
+            return self::MANAGER_EDITABLE;
+
+        // Another user: only from their own business route (the /users/{id} route is self-only)
+        if (!$businessId || !BusinessAccess::userInBusiness($target, $businessId))
+            abort(404, 'User not found');
+
+        if (!BusinessAccess::can($authUser, $businessId, PermissionServices::Users, PermissionActions::Update))
+            abort(403, "You don't have permission to update this user");
+
+        // Only the business owner (or admin) can change the owner's or an admin's account
+        if (BusinessAccess::isPrivilegedAccount($target) && !BusinessAccess::isOwner($authUser, $businessId))
+            abort(403, "You don't have permission to update this user");
+
+        return self::MANAGER_EDITABLE;
     }
 
 
@@ -98,6 +144,12 @@ class UsersController extends Controller
     public function update(Request $request)
     {
         $id = request()->route('modelId');
+        $businessId = request()->route('businessId');
+        $authUser = auth('sanctum')->user();
+        $user = User::find($id);
+        if (!$user)
+            abort(404, 'User not found');
+        $editable = $this->editableFieldsFor($authUser, $user, $businessId);
 
         $data = $request->all();
 
@@ -125,12 +177,12 @@ class UsersController extends Controller
         if ($validator->fails())
             return response()->json(['message' => 'error occurred', 'errors' => $validator->errors()], 400);
 
-        $user = User::find($id);
-
         if (isset($data['photo']))
             $user->updateProfilePhoto($data['photo']);
 
-        $data = $request->all();
+        $data = array_only($request->all(), $editable);
+        if (isset($data['password']) && $data['password'] === "")
+            unset($data['password']);
 
         if(isset($data['phone']) && $data['phone'] !== $user->phone)
             $data['phone_verified_at'] = null;
@@ -204,6 +256,12 @@ class UsersController extends Controller
     {
         $businessId = \request()->route('businessId');
         $branchId = \request()->route('branchId');
+        BusinessAccess::assertBranchInBusiness($branchId, $businessId);
+        // The QR logs a device in as a supervisor of the branch, so only people who
+        // can create users on that branch may generate it.
+        if (!BusinessAccess::can(auth('sanctum')->user(), $businessId,
+            PermissionServices::Users, PermissionActions::Create, $branchId))
+            abort(403, "You don't have permission to create a login QR for this branch");
         return $this->userRepository->createLoginQr($businessId, $branchId);
     }
 
