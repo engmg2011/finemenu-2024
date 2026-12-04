@@ -5,9 +5,6 @@
 /public/storage
 /storage/*.key
 /vendor
-.env
-.env.backup
-.env.production
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
@@ -26,4 +23,9 @@ docker-compose.yml
 /storage
 storage/
 package.xml
-.env-shalehi
+
+# Environment files (never commit; only the example is tracked)
+.env
+.env.*
+.env-*
+!.env.example
