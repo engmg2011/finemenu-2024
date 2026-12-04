@@ -6,7 +6,6 @@ use App\Services\BusinessAccess;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -29,12 +28,12 @@ class SameBusinessMiddleware
         }
 
         $route = $request->route();
-        $businessId = $this->paramAfter($route, 'business');
+        $businessId = BusinessAccess::routeParamAfter($route, 'business');
         if ($businessId !== null) {
             if (!BusinessAccess::isAdmin($user) && (int) $user->business_id !== $businessId) {
                 abort(403, "you don't have permission to access this resource");
             }
-            $branchId = $this->paramAfter($route, 'branches');
+            $branchId = BusinessAccess::routeParamAfter($route, 'branches');
             if ($branchId !== null) {
                 BusinessAccess::assertBranchInBusiness($branchId, $businessId);
             }
@@ -49,13 +48,4 @@ class SameBusinessMiddleware
         return $next($request);
     }
 
-    /** Integer value of the `{param}` that directly follows `/$segment/` in the route URI. */
-    private function paramAfter(Route $route, string $segment): ?int
-    {
-        if (!preg_match('#(?:^|/)' . preg_quote($segment, '#') . '/\{(\w+)\??\}#', $route->uri(), $m)) {
-            return null;
-        }
-        $value = $route->parameter($m[1]);
-        return $value === null ? null : (int) $value;
-    }
 }

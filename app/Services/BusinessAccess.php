@@ -76,6 +76,19 @@ class BusinessAccess
         return false;
     }
 
+    /**
+     * Integer value of the `{param}` directly after `/$segment/` in the route URI, or null.
+     * Non-numeric values (e.g. a branch slug) are ignored.
+     */
+    public static function routeParamAfter(\Illuminate\Routing\Route $route, string $segment): ?int
+    {
+        if (!preg_match('#(?:^|/)' . preg_quote($segment, '#') . '/\{(\w+)\??\}#', $route->uri(), $m)) {
+            return null;
+        }
+        $value = $route->parameter($m[1]);
+        return ($value === null || !ctype_digit((string) $value)) ? null : (int) $value;
+    }
+
     /** Business a model belongs to (Business, Branch, Category, Item, Menu, User, ...), or null. */
     public static function businessIdOf($model): ?int
     {

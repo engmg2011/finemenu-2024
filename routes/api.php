@@ -64,7 +64,7 @@ Route::group(['prefix' => 'features'], function () {
     Route::get('/{id}', [FeaturesController::class, 'show']);
 });
 
-Route::group(['middleware' => 'throttle:1000,1', 'prefix' => 'business/{businessId}/landing-pages'], function () {
+Route::group(['middleware' => ['throttle:1000,1', \App\Http\Middleware\SetTenantFromRoute::class], 'prefix' => 'business/{businessId}/landing-pages'], function () {
     Route::get('/', [LandingPagesController::class, 'index']);
     Route::get('/key/{key}', [LandingPagesController::class, 'showByKey']);
     Route::get('/{id}', [LandingPagesController::class, 'show']);

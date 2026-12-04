@@ -14,6 +14,7 @@ use App\Http\Controllers\ReservationsController;
 use App\Http\Controllers\SeatsController;
 use App\Http\Controllers\WebAppController;
 use App\Http\Middleware\SetRequestModel;
+use App\Http\Middleware\SetTenantFromRoute;
 use Spatie\ResponseCache\Middlewares\CacheResponse;
 
 // Routes for api/webapp
@@ -24,14 +25,16 @@ Route::group(['prefix' => 'webapp',
 
     Route::get('menus/{id}', [WebAppController::class, 'nestedMenu']);
 
-    // caching for 24 hours
+    // caching for 24 hours; the tenant is the slug's business (SetTenantFromRoute)
     Route::get('branches/{slug}', [WebAppController::class, 'branchMenu'])
-        ->middleware(CacheResponse::class.':86400'); ;
+        ->middleware([SetTenantFromRoute::class, CacheResponse::class.':86400']);
 
-    Route::get('branches/{slug}/menu-type', [WebAppController::class, 'menuType']);
+    Route::get('branches/{slug}/menu-type', [WebAppController::class, 'menuType'])
+        ->middleware(SetTenantFromRoute::class);
 
 
-    Route::group(['prefix' => 'business', 'middleware' => [SetRequestModel::class]], function () {
+    // business/{businessId}/...: tenant from the URL, branch must belong to it (SetTenantFromRoute)
+    Route::group(['prefix' => 'business', 'middleware' => [SetRequestModel::class, SetTenantFromRoute::class]], function () {
         Route::get('/', [BusinessController::class, 'businessList']);
         Route::get('/types', [WebAppController::class , 'businessTypes']);
 

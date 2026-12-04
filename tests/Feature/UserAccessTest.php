@@ -112,8 +112,8 @@ class UserAccessTest extends TestCase
     {
         $session = $this->loginSession(['branch_id' => $this->branchA->id, 'expires_at' => now()->addMinutes(10)]);
         $this->qrLogin($session, $this->branchB)->assertStatus(400);
-        // branch A under business B's id
-        $this->qrLogin($session, $this->branchA, $this->bizB->id)->assertStatus(400);
+        // branch A under business B's id: rejected by SetTenantFromRoute before the controller
+        $this->qrLogin($session, $this->branchA, $this->bizB->id)->assertNotFound();
         $this->assertFalse(User::where('business_id', $this->bizB->id)->where('is_employee', true)->exists());
     }
 

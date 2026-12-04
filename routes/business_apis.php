@@ -27,6 +27,7 @@ use App\Http\Controllers\UsersController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Middleware\SameBusinessMiddleware;
 use App\Http\Middleware\SetRequestModel;
+use App\Http\Middleware\SetTenantFromRoute;
 use Illuminate\Support\Facades\Route;
 
 // Admin and business users
@@ -300,7 +301,7 @@ Route::group(['prefix' => 'business', 'middleware' =>
 // `employees` only returns id, name and photo. (The old public `GET /` and
 // `GET branches/{branchId}` user lists were removed; the second one also shadowed
 // the authenticated BranchesController@show route.)
-Route::group(['middleware' => 'throttle:1000,1', 'prefix' => 'business/{businessId}/'], function () {
+Route::group(['middleware' => ['throttle:1000,1', SetTenantFromRoute::class], 'prefix' => 'business/{businessId}/'], function () {
     Route::get('config', [ConfigurationsController::class, 'getBusinessConfig']);
     Route::get('/employees', [UsersController::class, 'employees']);
     Route::group(['prefix' => 'branches/{branchId}'], function () {
