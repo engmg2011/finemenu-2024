@@ -8,6 +8,7 @@ use App\Http\Resources\DataResource;
 use App\Models\Business;
 use App\Models\Reservation;
 use App\Repository\ReservationRepositoryInterface;
+use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -71,13 +72,23 @@ class ReservationsController extends Controller
     public function show()
     {
         $id = \request()->route('id');
+        $businessId = request()->route('businessId');
+        $branchId = request()->route('branchId');
+        if (!BusinessAccess::can(auth('sanctum')->user(), $businessId,
+            PermissionServices::Reservations, PermissionActions::Read, $branchId))
+            abort(403, "You don't have permission");
+        if (!Reservation::where(['business_id' => $businessId, 'branch_id' => $branchId])->whereKey($id)->exists())
+            abort(404, 'Reservation not found');
         return \response()->json($this->repository->get($id));
     }
 
-    public function showForReservationOwner($id)
+    public function showForReservationOwner()
     {
-        if (Reservation::find($id)->reserved_for_id !== auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $model = Reservation::find($id);
+        if (!$model || (int) $model->reserved_for_id !== (int) auth('sanctum')->id()) {
+            abort(404, 'Reservation not found');
         }
         return \response()->json($this->repository->get($id));
     }

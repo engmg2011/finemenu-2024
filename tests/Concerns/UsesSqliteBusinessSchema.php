@@ -68,7 +68,8 @@ trait UsesSqliteBusinessSchema
         });
         Schema::create('contacts', function (Blueprint $t) {
             $t->id(); $t->string('contactable_type'); $t->unsignedBigInteger('contactable_id');
-            $t->string('key')->nullable(); $t->text('value')->nullable(); $t->timestamps();
+            $t->string('key')->nullable(); $t->string('media')->nullable(); $t->text('value')->nullable();
+            $t->timestamps();
         });
         Schema::create('settings', function (Blueprint $t) {
             $t->id(); $t->string('key'); $t->text('data')->nullable(); $t->string('settable_type');
@@ -84,6 +85,28 @@ trait UsesSqliteBusinessSchema
             $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('branch_id')->nullable();
             $t->timestamp('paid_at')->nullable(); $t->timestamp('due_at')->nullable(); $t->text('description')->nullable();
             $t->timestamps();
+        });
+        Schema::create('orders', function (Blueprint $t) {
+            $t->id(); $t->string('orderable_type')->nullable(); $t->unsignedBigInteger('orderable_id')->nullable();
+            $t->unsignedBigInteger('user_id')->nullable(); $t->unsignedBigInteger('device_id')->nullable();
+            $t->string('status')->nullable(); $t->boolean('paid')->default(false); $t->text('note')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('order_lines', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('order_id')->nullable(); $t->timestamps();
+        });
+        Schema::create('discounts', function (Blueprint $t) {
+            $t->id(); $t->string('discountable_type')->nullable(); $t->unsignedBigInteger('discountable_id')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('reservations', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('branch_id')->nullable();
+            $t->unsignedBigInteger('reserved_for_id')->nullable(); $t->unsignedBigInteger('reserved_by_id')->nullable();
+            $t->string('reservable_type')->nullable(); $t->unsignedBigInteger('reservable_id')->nullable();
+            $t->unsignedBigInteger('order_id')->nullable(); $t->unsignedBigInteger('order_line_id')->nullable();
+            $t->unsignedBigInteger('follower_id')->nullable(); $t->unsignedBigInteger('seat_id')->nullable();
+            $t->dateTime('from')->nullable(); $t->dateTime('to')->nullable(); $t->string('status')->nullable();
+            $t->text('data')->nullable(); $t->timestamps();
         });
         Schema::create('audits', function (Blueprint $t) {
             $t->id(); $t->string('service_type')->nullable(); $t->unsignedBigInteger('service_id')->nullable();

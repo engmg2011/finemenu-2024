@@ -412,10 +412,12 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
 
     public function kitchenOrders($businessId = null)
     {
-        $businessId = $businessId ?? request()->header('business-id');
+        // The business id used to fall back to a client-sent `business-id` header, and with
+        // no id at all every business's orders were returned. Callers must pass it.
+        if (!$businessId)
+            abort(400, 'Business is required');
         return Order::with(OrderRepository::Relations)
-            ->where(fn($q) => $businessId ?
-                $q->where(['orderable_id' => $businessId, 'orderable_type' => Business::class]) : $q)
+            ->where(['orderable_id' => $businessId, 'orderable_type' => Business::class])
             ->where('status', '!=', OrderStatus::Delivered)
             ->orderByDesc('id')
             ->paginate(10);

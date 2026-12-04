@@ -53,7 +53,7 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     public function list($conditions = null)
     {
         $branchId = request()->route('branchId');
-        $businessId = request()->route('branchId');
+        $businessId = request()->route('businessId');
         return Invoice::where(['branch_id' => $branchId, 'business_id' => $businessId])
             ->where(fn($q) => $conditions ? $q->where(...$conditions) : $q)
             ->orderByDesc('id')

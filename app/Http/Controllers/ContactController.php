@@ -25,9 +25,26 @@ class ContactController extends Controller
      *
      * @return AnonymousResourceCollection
      */
+    /**
+     * Contacts of the user in the URL (routes are users/{modelId}/contacts, self-only via CheckUserModel).
+     * Route params are read by name: positional args gave `$id` the user id.
+     */
+    private function userContacts()
+    {
+        return Contact::where(['contactable_type' => User::class, 'contactable_id' => request()->route('modelId')]);
+    }
+
+    private function userContact(): Contact
+    {
+        $contact = $this->userContacts()->find(request()->route('id'));
+        if (!$contact)
+            abort(404, 'Contact not found');
+        return $contact;
+    }
+
     public function index()
     {
-        return DataResource::collection($this->repository->list());
+        return DataResource::collection($this->userContacts()->orderByDesc('id')->paginate(request('per-page', 15)));
     }
 
     /**
@@ -47,9 +64,9 @@ class ContactController extends Controller
      * @param  int  $id
      * @return JsonResponse
      */
-    public function show($id)
+    public function show()
     {
-        return \response()->json($this->repository->get($id));
+        return \response()->json($this->userContact());
     }
 
     /**
@@ -70,9 +87,9 @@ class ContactController extends Controller
      * @param  int  $id
      * @return Response
      */
-    public function destroy($id)
+    public function destroy()
     {
-        return $this->repository->delete($id);
+        return $this->repository->delete($this->userContact()->id);
     }
 
 
@@ -94,6 +111,9 @@ class ContactController extends Controller
             $data['contactable_type'] = User::class;
 
             if(isset($data['id'])) {
+                // Only the user's own contact: an unscoped id moved any contact onto this user
+                if (!$this->userContacts()->whereKey($data['id'])->exists())
+                    abort(404, 'Contact not found');
                 $this->repository->updateModel($data['id'], $data);
             }
             else{

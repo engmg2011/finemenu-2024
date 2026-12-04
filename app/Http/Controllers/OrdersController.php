@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Constants\PermissionActions;
+use App\Constants\PermissionServices;
 use App\Constants\RolesConstants;
+use App\Models\Branch;
 use App\Http\Resources\DataResource;
 use App\Models\Business;
 use App\Models\Order;
 use App\Repository\OrderRepositoryInterface;
+use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -62,8 +66,24 @@ class OrdersController extends Controller
      * @param int $id
      * @return JsonResponse
      */
-    public function show($id)
+    /** orders.read on the URL branch (owner and admins always pass). */
+    private function authorizeBranch(string $action = PermissionActions::Read): void
     {
+        if (!BusinessAccess::can(auth('sanctum')->user(), request()->route('businessId'),
+            PermissionServices::Orders, $action, request()->route('branchId')))
+            abort(403, "You don't have permission");
+    }
+
+    public function show()
+    {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $this->authorizeBranch();
+        // Only orders of the URL branch (the middleware checked the branch is in the business)
+        $exists = Order::where(['orderable_type' => Branch::class, 'orderable_id' => request()->route('branchId')])
+            ->whereKey($id)->exists();
+        if (!$exists)
+            abort(404, 'Order not found');
         return \response()->json($this->orderRepository->get($id));
     }
 
@@ -73,10 +93,13 @@ class OrdersController extends Controller
      * @param int $id
      * @return JsonResponse
      */
-    public function showForCreator($id)
+    public function showForCreator()
     {
-        if (Order::find($id)->user_id !== auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $model = Order::find($id);
+        if (!$model || (int) $model->user_id !== (int) auth('sanctum')->id()) {
+            abort(404, 'Order not found');
         }
         return \response()->json($this->orderRepository->get($id));
     }
@@ -87,6 +110,7 @@ class OrdersController extends Controller
      */
     public function branchOrders($businessId)
     {
+        $this->authorizeBranch();
         $branchId = \request()->route('branchId');
         return DataResource::collection($this->orderRepository->branchOrders($branchId));
     }

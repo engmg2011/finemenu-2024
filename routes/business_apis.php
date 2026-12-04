@@ -168,10 +168,9 @@ Route::group(['middleware' => ['throttle:1000,1',
 
                 });
 
-                Route::group(['prefix' => 'kitchen'], function () {
-                    Route::get('orders', [OrdersController::class, 'kitchenOrders']);
-                    Route::get('business/{id}', [BusinessController::class, 'show']);
-                });
+                // The `kitchen/orders` and `kitchen/business/{id}` routes were removed: the first
+                // pointed at a controller method that does not exist, the second returned any
+                // business by id. No app calls them.
 
             });
 

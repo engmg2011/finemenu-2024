@@ -94,8 +94,10 @@ class SettingsController extends Controller
      * @param Request $request
      * @return JsonResponse
      */
-    public function createSetting(Request $request, int $modelId): JsonResponse
+    public function createSetting(Request $request): JsonResponse
     {
+        // By name: positional route args gave this the businessId on business/{businessId}/items/{modelId}/...
+        $modelId = $request->route('modelId');
         $model = $this->settableModel($request, $modelId, true);
         return \response()->json($this->repository->createSetting($model, $request->all()));
     }
@@ -140,8 +142,10 @@ class SettingsController extends Controller
      * @param int $id
      * @return JsonResponse
      */
-    public function updateSetting(Request $request, $modelId, $settingId)
+    public function updateSetting(Request $request)
     {
+        $modelId = $request->route('modelId');
+        $settingId = $request->route('settingId');
         $model = $this->settableModel($request, $modelId, true);
         $request->request->add(['id' => $settingId]);
         return \response()->json($this->repository->updateSetting($model, $request->all()));
@@ -166,8 +170,10 @@ class SettingsController extends Controller
      * @param $settingId
      * @return JsonResponse
      */
-    public function deleteSetting($modelId, $settingId): JsonResponse
+    public function deleteSetting(): JsonResponse
     {
+        $modelId = \request()->route('modelId');
+        $settingId = \request()->route('settingId');
         $relationModel = $this->settableModel(\request(), $modelId, true);
         \request()->request->add(['id' => $settingId]);
         return \response()->json($this->repository->deleteSetting($relationModel, \request()->all()));

@@ -148,6 +148,33 @@ class BusinessScopeTest extends TestCase
         $this->assertSame(['x' => 1], $fresh->data);
     }
 
+    public function test_category_and_item_settings_routes_use_the_right_ids(): void
+    {
+        // Burn ids so business, category, item and setting ids all differ
+        foreach (range(1, 3) as $i) Category::create(['business_id' => $this->bizB->id]);
+        $catA = Category::create(['business_id' => $this->bizA->id]);
+        $itemA = Item::create(['category_id' => $catA->id]);
+        foreach (range(1, 5) as $i) Setting::create(['key' => "pad$i", 'settable_type' => Business::class,
+            'settable_id' => $this->bizB->id, 'user_id' => $this->ownerB->id]);
+        $catSetting = Setting::create(['key' => 'c', 'data' => ['v' => 1], 'settable_type' => Category::class,
+            'settable_id' => $catA->id, 'user_id' => $this->ownerA->id]);
+        $itemSetting = Setting::create(['key' => 'i', 'data' => ['v' => 1], 'settable_type' => Item::class,
+            'settable_id' => $itemA->id, 'user_id' => $this->ownerA->id]);
+
+        $this->actingAs_($this->ownerA);
+        $base = "/api/business/{$this->bizA->id}";
+        $this->postJson("$base/items/{$itemA->id}/settings/{$itemSetting->id}", ['key' => 'i', 'data' => ['v' => 2]])
+            ->assertOk();
+        $this->assertSame(['v' => 2], $itemSetting->fresh()->data);
+
+        $this->postJson("$base/items/{$itemA->id}/settings", ['key' => 'new', 'data' => ['v' => 3]])->assertOk();
+        $this->assertTrue(Setting::where(['settable_type' => Item::class, 'settable_id' => $itemA->id, 'key' => 'new'])->exists());
+
+        $this->getJson("$base/categories/{$catA->id}/settings/{$catSetting->id}/delete")->assertOk();
+        $this->assertNull($catSetting->fresh());
+        $this->assertSame(5, Setting::where('settable_type', Business::class)->count());
+    }
+
     public function test_feature_category_settings_are_admin_only_to_change(): void
     {
         $feature = Category::create(['type' => CategoryTypes::FEATURES]);

@@ -32,14 +32,23 @@ class InvoicesController extends Controller
     {
     }
 
+    private function authorizeRead(): void
+    {
+        if (!BusinessAccess::can(auth('sanctum')->user(), request()->route('businessId'),
+            PermissionServices::Invoices, PermissionActions::Read, request()->route('branchId')))
+            abort(403, "You don't have permission");
+    }
+
     public function index()
     {
+        $this->authorizeRead();
         $ordersList = $this->repository->list();
         return DataResource::collection($ordersList);
     }
 
     public function filter(Request $request)
     {
+        $this->authorizeRead();
         if (request('export') == 'true')
             return $this->repository->exportInvoices($request);
 
@@ -52,15 +61,21 @@ class InvoicesController extends Controller
         return DataResource::collection($this->repository->list($conditions));
     }
 
-    public function show($id)
+    public function show()
     {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $this->scopedInvoice($id, PermissionActions::Read);
         return \response()->json($this->repository->get($id));
     }
 
-    public function showForInvoiceOwner($id)
+    public function showForInvoiceOwner()
     {
-        if( Invoice::find($id)->invoice_for_id !==  auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $model = Invoice::find($id);
+        if (!$model || (int) $model->invoice_for_id !== (int) auth('sanctum')->id()) {
+            abort(404, 'Invoice not found');
         }
         return \response()->json($this->repository->get($id));
     }
