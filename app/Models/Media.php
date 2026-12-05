@@ -44,6 +44,12 @@ use Illuminate\Support\Carbon;
  */
 class Media extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+    protected static string $tenantParent = 'mediable';
+    protected static array $tenantParentTypes = [
+        \App\Models\Business::class, \App\Models\Branch::class, \App\Models\Menu::class, \App\Models\Category::class, \App\Models\Item::class, \App\Models\User::class, \App\Models\DietPlan::class, \App\Models\Event::class, \App\Models\Addon::class, \App\Models\Service::class,
+    ];
+
     use Localizable;
 
     protected $guarded = ['id'];

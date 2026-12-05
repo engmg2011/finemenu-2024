@@ -109,6 +109,26 @@ trait UsesSqliteBusinessSchema
             $t->id(); $t->string('discountable_type')->nullable(); $t->unsignedBigInteger('discountable_id')->nullable();
             $t->timestamps();
         });
+        // Polymorphic parents of media / settings / locales: needed so the tenant scope's queries run
+        foreach (['events' => 'eventable', 'addons' => 'addonable', 'services' => 'serviceable',
+                     'contents' => 'contentable', 'prices' => 'priceable'] as $table => $morph) {
+            if (Schema::hasTable($table)) continue;
+            Schema::create($table, function (Blueprint $t) use ($morph) {
+                $t->id(); $t->string("{$morph}_type")->nullable(); $t->unsignedBigInteger("{$morph}_id")->nullable();
+                $t->timestamps();
+            });
+        }
+        foreach (['diet_plan_subscriptions', 'landing_pages'] as $table) {
+            if (Schema::hasTable($table)) continue;
+            Schema::create($table, function (Blueprint $t) {
+                $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
+            });
+        }
+        if (!Schema::hasTable('landing_page_widgets')) {
+            Schema::create('landing_page_widgets', function (Blueprint $t) {
+                $t->id(); $t->unsignedBigInteger('landing_page_id')->nullable(); $t->timestamps();
+            });
+        }
         Schema::create('reservations', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->unsignedBigInteger('branch_id')->nullable();
             $t->unsignedBigInteger('reserved_for_id')->nullable(); $t->unsignedBigInteger('reserved_by_id')->nullable();

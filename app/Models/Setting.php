@@ -36,9 +36,22 @@ use Illuminate\Support\Carbon;
  */
 class Setting extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+    protected static string $tenantParent = 'settableOwner';
+    protected static string $tenantParentColumns = 'settable';
+    protected static array $tenantParentTypes = [
+        \App\Models\Business::class, \App\Models\Branch::class, \App\Models\Menu::class, \App\Models\Category::class, \App\Models\Item::class, \App\Models\User::class, \App\Models\Event::class,
+    ];
+
     protected $guarded = ['id'];
     protected $casts = ['data' => 'json'];
     protected $hidden = ['created_at', 'updated_at', 'user_id' , 'settable_type'];
+
+    /** Not named settable(): PHP method names ignore case, so it would clash with setTable(). */
+    public function settableOwner()
+    {
+        return $this->morphTo(__FUNCTION__, 'settable_type', 'settable_id');
+    }
 
     public function user()
     {

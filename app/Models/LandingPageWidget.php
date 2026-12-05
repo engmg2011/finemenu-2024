@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LandingPageWidget extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughOwner;
+    protected static string $tenantOwner = 'landingPage';
+
     use HasFactory, Localizable;
 
     protected $guarded = ['id'];

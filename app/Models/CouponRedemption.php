@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CouponRedemption extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughOwner;
+    protected static string $tenantOwner = 'coupon';
+
     use HasFactory;
 
     public const STATUS_PENDING   = 'pending';   // code held for an unpaid order

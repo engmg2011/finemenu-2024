@@ -291,6 +291,64 @@ class RouteIsolationTest extends TestCase
         ];
     }
 
+    /**
+     * Coupon codes, widgets, settings, media and translations have no business_id: they are
+     * filtered through the record they belong to, so a missed check in a controller can't leak them.
+     */
+    public function test_child_models_are_scoped_through_their_parent(): void
+    {
+        $a = $this->a; $b = $this->b;
+        $codeA = \App\Models\CouponCode::create(['coupon_id' => $a['coupon']->id, 'code' => 'CODE-A']);
+        $codeB = \App\Models\CouponCode::create(['coupon_id' => $b['coupon']->id, 'code' => 'CODE-B']);
+        $platformLocale = Locales::create(['name' => 'plan', 'locale' => 'en',
+            'localizable_type' => \App\Models\Package::class, 'localizable_id' => $b['package']->id]);
+        $customerMedia = Media::create(['src' => '/storage/avatar.png', 'type' => 'image',
+            'mediable_type' => User::class, 'mediable_id' => $b['customer']->id, 'user_id' => $b['customer']->id]);
+        $priceLocale = fn(array $biz) => Locales::where('localizable_type', Price::class)
+            ->where('localizable_id', $biz['price']->id)->value('id');
+        $priceLocaleA = $priceLocale($a); $priceLocaleB = $priceLocale($b);
+
+        TenantContext::run($a['business']->id, function () use ($a, $b, $codeA, $codeB, $platformLocale,
+            $customerMedia, $priceLocaleA, $priceLocaleB) {
+            $visible = fn(string $model, $row) => $model::whereKey($row->id ?? $row)->exists();
+
+            foreach ([[\App\Models\CouponCode::class, $codeA, $codeB],
+                         [LandingPageWidget::class, $a['widget'], $b['widget']],
+                         [Setting::class, $a['setting'], $b['setting']],
+                         [Media::class, $a['media'], $b['media']],
+                         [Locales::class, $a['locale'], $b['locale']],
+                         [Locales::class, $priceLocaleA, $priceLocaleB], // through price -> item
+                     ] as [$model, $own, $foreign]) {
+                $this->assertTrue($visible($model, $own), "$model of A visible");
+                $this->assertFalse($visible($model, $foreign), "$model of B hidden");
+            }
+            $this->assertTrue($visible(Locales::class, $platformLocale), 'platform translation visible');
+            $this->assertTrue($visible(Media::class, $customerMedia), 'customer (no business) media visible');
+
+            // Relation loads use the narrowed query and still work
+            $this->assertSame(1, $a['item']->fresh()->load('locales')->locales->count());
+            $this->assertSame(1, Setting::where('settable_type', Item::class)->count());
+
+            foreach ([fn() => Setting::create(['key' => 'x', 'settable_type' => Item::class,
+                         'settable_id' => $b['item']->id, 'user_id' => $a['owner']->id]),
+                         fn() => Media::create(['src' => 'x', 'type' => 'image', 'mediable_type' => Item::class,
+                             'mediable_id' => $b['item']->id, 'user_id' => $a['owner']->id]),
+                         fn() => Locales::create(['name' => 'x', 'locale' => 'en', 'localizable_type' => Item::class,
+                             'localizable_id' => $b['item']->id]),
+                         fn() => LandingPageWidget::create(['landing_page_id' => $b['landingPage']->id, 'key' => 'x',
+                             'type' => 'text']),
+                         fn() => \App\Models\CouponCode::create(['coupon_id' => $b['coupon']->id, 'code' => 'X']),
+                     ] as $i => $write) {
+                try {
+                    $write();
+                    $this->fail("write #$i onto B's parent was allowed");
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                    $this->assertSame(404, $e->getStatusCode());
+                }
+            }
+        });
+    }
+
     public function test_no_route_reads_or_changes_another_business_data(): void
     {
         $violations = [];

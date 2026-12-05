@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CouponCode extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughOwner;
+    protected static string $tenantOwner = 'coupon';
+
     use HasFactory;
 
     protected $guarded = ['id'];
