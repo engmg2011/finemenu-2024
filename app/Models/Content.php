@@ -39,6 +39,11 @@ use Illuminate\Support\Carbon;
  */
 class Content extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'contentable';
+    protected static array $tenantParentTypes = [\App\Models\Business::class, \App\Models\Item::class, \App\Models\Category::class];
+
     use HasFactory, Localizable;
     protected $guarded=['id'];
 

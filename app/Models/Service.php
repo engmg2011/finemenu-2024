@@ -39,6 +39,16 @@ use Illuminate\Support\Carbon;
  */
 class Service extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'serviceable';
+    protected static array $tenantParentTypes = [\App\Models\Item::class, \App\Models\Category::class, \App\Models\Branch::class, \App\Models\Business::class];
+
+    public function serviceable()
+    {
+        return $this->morphTo();
+    }
+
     use HasFactory, Localizable, Mediable, Priceable;
     protected $guarded = ['id'];
 

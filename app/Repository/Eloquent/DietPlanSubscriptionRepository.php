@@ -72,14 +72,15 @@ class DietPlanSubscriptionRepository extends BaseRepository implements DietPlanS
     /**
      * @return mixed
      */
+    // These queried Subscription (platform package subscriptions) by mistake
     public function list()
     {
-        return Subscription::with('locales')->orderByDesc('id')->paginate(request('per-page', 15));
+        return $this->model->with('locales')->orderByDesc('id')->paginate(request('per-page', 15));
     }
 
     public function get(int $id)
     {
-        return Subscription::with('locales')->find($id);
+        return $this->model->with('locales')->find($id);
     }
 
     public function destroy($id): ?bool

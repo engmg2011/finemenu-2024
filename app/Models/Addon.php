@@ -48,6 +48,16 @@ use Illuminate\Support\Carbon;
  */
 class Addon extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'addonable';
+    protected static array $tenantParentTypes = [\App\Models\Item::class, \App\Models\OrderLine::class];
+
+    public function addonable()
+    {
+        return $this->morphTo();
+    }
+
     use HasFactory, Localizable, Mediable;
     protected $guarded = ['id'];
 

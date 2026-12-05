@@ -46,6 +46,16 @@ use Illuminate\Support\Carbon;
  */
 class Event extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'eventable';
+    protected static array $tenantParentTypes = [\App\Models\Item::class, \App\Models\Category::class, \App\Models\Branch::class, \App\Models\Business::class];
+
+    public function eventable()
+    {
+        return $this->morphTo();
+    }
+
     use Localizable, Settable, Mediable;
 
     protected $guarded = ['id'];

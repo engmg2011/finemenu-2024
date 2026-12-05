@@ -42,6 +42,17 @@ use Illuminate\Support\Carbon;
  */
 class Discount extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'discountable';
+    protected static array $tenantParentTypes = [\App\Models\Item::class, \App\Models\Category::class, \App\Models\Business::class,
+        \App\Models\DietPlan::class, \App\Models\Order::class, \App\Models\OrderLine::class];
+
+    public function discountable()
+    {
+        return $this->morphTo();
+    }
+
     use HasFactory, Localizable;
     protected $guarded = ['id'];
     protected $hidden = ['created_at', 'updated_at' , 'discountable_type' , 'discountable_id'];

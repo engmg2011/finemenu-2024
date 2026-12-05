@@ -39,6 +39,12 @@ use Illuminate\Support\Carbon;
  */
 class Price extends Model
 {
+    use \App\Tenancy\BelongsToTenantThroughParent;
+
+    protected static string $tenantParent = 'priceable';
+    protected static array $tenantParentTypes = [\App\Models\Item::class, \App\Models\Service::class, \App\Models\Addon::class, \App\Models\DietPlan::class,
+        \App\Models\Order::class, \App\Models\OrderLine::class];
+
     use Localizable;
 
     protected $guarded = ['id'];

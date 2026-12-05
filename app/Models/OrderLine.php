@@ -64,6 +64,11 @@ class OrderLine extends Model
     protected $casts = ['data' => 'json'];
     protected $hidden = ['created_at', 'updated_at'];
 
+    public function order()
+    {
+        return $this->belongsTo(Order::class);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -372,7 +372,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         // Check the user has the authority to make this order paid (admin | owner | user )
         $userId = auth('sanctum')->user()->id;
         $user = User::find($userId);
-        $order = Order::find($id);
+        $order = Order::findOrFail($id);
         if (!$user->hasAnyPermission([$this->getOrderRequiredPermission($order),
             "branch." . $order->orderable_id . "." . PermissionServices::Orders . "." . PermissionActions::Update
         ]))

@@ -87,7 +87,9 @@ Route::group(['middleware' => ['auth:sanctum', 'throttle:1000,1', 'role:' . Role
 });
 
 // TODO :: put admin only roles
-Route::group(['middleware' => ['auth:sanctum', 'throttle:1000,1', 'role:' . RolesConstants::ADMIN . '|' . RolesConstants::BUSINESS_OWNER . '|' . RolesConstants::BRANCH_MANAGER]], function () {
+// Generic id routes (no business in the URL): a business user acts for their own business (SetTenantFromUser)
+Route::group(['middleware' => ['auth:sanctum', 'throttle:1000,1', 'role:' . RolesConstants::ADMIN . '|' . RolesConstants::BUSINESS_OWNER . '|' . RolesConstants::BRANCH_MANAGER,
+    \App\Http\Middleware\SetTenantFromUser::class]], function () {
 
     Route::group(['prefix' => 'locales'], function () {
         Route::post("", [LocalesController::class, 'createModel']);
@@ -139,7 +141,8 @@ Route::group(['middleware' => ['auth:sanctum', 'throttle:1000,1', 'role:' . Role
         Route::post('/{id}', [SettingsController::class, 'update']);
     });
 
-    Route::group(['prefix' => 'packages'], function () {
+    // Platform catalog and platform subscriptions: admins only (no app uses these routes)
+    Route::group(['prefix' => 'packages', 'middleware' => 'role:' . RolesConstants::ADMIN], function () {
         Route::get('/', [PackagesController::class, 'index']);
         Route::get('/{id}', [PackagesController::class, 'show']);
         Route::post('/', [PackagesController::class, 'create']);
@@ -147,7 +150,7 @@ Route::group(['middleware' => ['auth:sanctum', 'throttle:1000,1', 'role:' . Role
         Route::post('/{id}', [PackagesController::class, 'update']);
     });
 
-    Route::group(['prefix' => 'subscriptions'], function () {
+    Route::group(['prefix' => 'subscriptions', 'middleware' => 'role:' . RolesConstants::ADMIN], function () {
         Route::get('/', [SubscriptionsController::class, 'index']);
         Route::get('/{id}', [SubscriptionsController::class, 'show']);
         Route::post('/', [SubscriptionsController::class, 'create']);

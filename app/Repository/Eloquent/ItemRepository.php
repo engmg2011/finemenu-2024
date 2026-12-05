@@ -245,7 +245,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
 
     public function destroy($id): ?bool
     {
-        $item = Item::find($id);
+        $item = Item::findOrFail($id);
         $this->localeAction->deleteEntityLocales($item);
         app(CachingService::class)->clearMenuCache($item->category_id);
         // TODO :: Delete itemable model
