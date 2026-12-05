@@ -35,6 +35,8 @@ readonly class BusinessService
     {
         // create menu
         $data['business_id'] = $model->id;
+        $data['slug'] = $model->slug;
+        $data['reuse_slug'] = true;
         $menu = $this->menuRepository->createModel($model->id, $data);
 
         // create branch

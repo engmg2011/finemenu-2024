@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\SubscriptionAction;
+use App\Constants\BusinessTypes;
 use App\Constants\RolesConstants;
 use App\Enums\RegistrationSource;
 use App\Http\Controllers\Controller;
@@ -20,6 +21,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Auth\RegistersUsers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -327,7 +329,11 @@ class RegisterController extends Controller
         $validator = $this->validator($data, [
             'name' => ['required', 'string', 'max:255'],
             'password' => 'required|confirmed|min:8',
-            'code' => 'required'
+            'code' => 'required',
+            // Business sign-up: both or neither (one alone used to create a plain user silently)
+            'businessName' => ['required_with:businessType', 'nullable', 'string', 'min:2', 'max:100',
+                'regex:/[\pL\pN]/u'],
+            'businessType' => ['required_with:businessName', 'nullable', Rule::in(BusinessTypes::all())],
         ]);
         if ($validator->fails())
             return response()->json(['message' => 'error occurred', 'errors' => $validator->errors()], 400);
@@ -363,14 +369,15 @@ class RegisterController extends Controller
             $data['business_id'] = Branch::where('slug',$data['bid'])->first()?->business_id ?? '';
         }
 
-        // Create user && assign general role
-        $user = $this->userRepository->createModel($data);
-        $token = $user->createToken('API Token');
-
-        if (isset($data['businessName']) && isset($data['businessType'])) {
-            $user->assignRole(RolesConstants::BUSINESS_OWNER);
-            $this->businessRepository->registerNewOwner($request, $user);
-        }
+        // User, owner role, business, menu, branch and permissions: all or nothing
+        [$user, $token] = DB::transaction(function () use ($data, $request) {
+            $user = $this->userRepository->createModel($data);
+            if (isset($data['businessName']) && isset($data['businessType'])) {
+                $user->assignRole(RolesConstants::BUSINESS_OWNER);
+                $this->businessRepository->registerNewOwner($request, $user);
+            }
+            return [$user, $user->createToken('API Token')];
+        });
 
         // Create subscription
         // $this->createSubscription($user);

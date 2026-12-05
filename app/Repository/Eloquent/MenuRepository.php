@@ -43,7 +43,11 @@ class MenuRepository extends BaseRepository implements MenuRepositoryInterface
         $data['user_id'] = $data['user_id'] ?? auth('sanctum')->user()->id;
         if (!isset($data['name']) && isset($data['locales']))
             $data['name'] = $data['locales'][0]['name'];
-        $data['slug'] = $this->createMenuId($data['name'], auth('sanctum')->user()->email ?? $data['email']);
+        // A new business's first menu shares the business slug (picked free in all tables)
+        $reuse = !empty($data['reuse_slug']) && isset($data['slug'])
+            && !\App\Models\Menu::withoutGlobalScopes()->where('slug', $data['slug'])->exists();
+        if (!$reuse)
+            $data['slug'] = $this->createMenuId($data['name'], auth('sanctum')->user()->email ?? $data['email']);
         $entity = $this->model->create($this->process($businessId, $data));
         $this->relations($entity, $data);
         return $this->model->with(MenuRepository::$modelRelations)->find($entity->id);
@@ -107,11 +111,16 @@ class MenuRepository extends BaseRepository implements MenuRepositoryInterface
         $businessName = str_replace('.', '-', $businessName);
         $businessName = str_replace('@', '-', $businessName);
         $businessName = urlencode($businessName);
-        $businessName = strtolower($businessName);
-        $count = $this->model->where('slug', $businessName)->count();
-        if ($count === 0)
-            return $businessName;
-        return slug($businessName);
+        $base = strtolower($businessName);
+        // Business, menu and branch slugs are each unique platform-wide: free in all three, unscoped
+        $taken = fn(string $slug) => \App\Models\Menu::withoutGlobalScopes()->where('slug', $slug)->exists()
+            || \App\Models\Business::where('slug', $slug)->exists()
+            || \App\Models\Branch::withoutGlobalScopes()->where('slug', $slug)->exists();
+        $slug = $base;
+        for ($n = 2; $taken($slug); $n++) {
+            $slug = "$base-$n";
+        }
+        return $slug;
     }
 
 }

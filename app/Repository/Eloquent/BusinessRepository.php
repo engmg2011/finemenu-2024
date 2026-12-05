@@ -131,6 +131,12 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
         $businessData = $this->businessService->registerationBusinessData($request, $user);
         // create a business and assign owner permission
         $business = $this->createModel($businessData);
+        // Self-service sign-ups start on a trial (see config/saas.php)
+        $business->forceFill([
+            'status' => \App\Constants\BusinessStatus::TRIAL,
+            'trial_ends_at' => now()->addDays(config('saas.trial_days')),
+            'status_changed_at' => now(),
+        ])->save();
         $user->update(['business_id' => $business->id]);
         // To allow dashboard pages access
         $this->setOwnerAllServicesPermissions($business->id, $user->id);
