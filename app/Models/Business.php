@@ -75,6 +75,8 @@ class Business extends Model
     protected $guarded = ['id'];
     protected $table = "business";
     protected $casts = ['app_hidden' => 'boolean'];
+    // Loaded by getConfig(); holds secrets, so never part of a business response
+    protected $hidden = ['configurations'];
 
     public function user()
     {
