@@ -18,7 +18,10 @@ class BusinessSubscription extends Model
     public const ACTIVE = 'active';
     public const PAST_DUE = 'past_due';
     public const CANCELED = 'canceled';
+    /** Statuses an admin may set by hand. */
     public const STATUSES = [self::TRIALING, self::ACTIVE, self::PAST_DUE, self::CANCELED];
+    /** A gateway checkout the owner hasn't approved yet: never the current subscription. */
+    public const INCOMPLETE = 'incomplete';
 
     public const PROVIDER_MANUAL = 'manual';
 

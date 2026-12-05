@@ -89,10 +89,11 @@ class Business extends Model
         return $this->hasMany(BusinessSubscription::class);
     }
 
-    /** Current subscription: the latest one. */
+    /** Current subscription: the latest one, ignoring checkouts not approved yet. */
     public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        return $this->hasOne(BusinessSubscription::class)->latestOfMany('id');
+        return $this->hasOne(BusinessSubscription::class)->ofMany(['id' => 'max'],
+            fn($query) => $query->where('status', '!=', BusinessSubscription::INCOMPLETE));
     }
 
     public function user()

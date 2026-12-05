@@ -255,6 +255,14 @@ Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN],
     Route::post('plans/{id}', [\App\Http\Controllers\Admin\PlansController::class, 'update']);
 });
 
+// Payment gateway redirects and webhooks for business subscriptions (no auth: the subscription is
+// re-read from the gateway's API, and webhooks are verified by the gateway)
+Route::group(['prefix' => 'billing/{provider}', 'middleware' => 'throttle:120,1'], function () {
+    Route::get('return', [\App\Http\Controllers\BillingController::class, 'returned'])->name('billing.return');
+    Route::get('cancel', [\App\Http\Controllers\BillingController::class, 'canceled'])->name('billing.cancel');
+    Route::post('webhook', [\App\Http\Controllers\BillingController::class, 'webhook'])->name('billing.webhook');
+});
+
 // Plans on offer (pricing page)
 Route::get('plans', [\App\Http\Controllers\SubscriptionInfoController::class, 'plans']);
 

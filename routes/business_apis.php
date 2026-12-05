@@ -226,6 +226,8 @@ Route::group(['middleware' => ['throttle:1000,1',
             });
 
             Route::get('subscription', [\App\Http\Controllers\SubscriptionInfoController::class, 'current']);
+            Route::post('subscription/checkout', [\App\Http\Controllers\BillingController::class, 'checkout']);
+            Route::post('subscription/cancel', [\App\Http\Controllers\BillingController::class, 'cancel']);
 
             Route::group(['prefix' => 'config'], function () {
                 Route::post('/', [ConfigurationsController::class, 'setBusinessConfig']);

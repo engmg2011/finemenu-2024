@@ -16,6 +16,15 @@ return [
     |
     */
 
+    // Platform billing (business subscriptions) through PayPal Subscriptions
+    'paypal' => [
+        'mode' => env('PAYPAL_MODE', 'sandbox'), // sandbox | live
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET'),
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+        'brand_name' => env('PAYPAL_BRAND_NAME', env('APP_NAME')),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
