@@ -242,6 +242,12 @@ Route::get('orders-app-version', [WebAppController::class, 'OrdersAppVersion']);
 
 Route::get('business-types', [WebAppController::class, 'businessTypes']);
 
+// Business lifecycle (active / trial / suspended / closed): platform admins only
+Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN], 'prefix' => 'admin/businesses/{id}'], function () {
+    Route::get('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'show']);
+    Route::post('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'update']);
+});
+
 // Push-notification test endpoints: platform admins only (they used to be public)
 Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN]], function () {
     Route::get('send', [WebAppController::class, 'send']);

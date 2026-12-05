@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\BusinessAccess;
+use App\Tenancy\BusinessStatusGate;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class SetTenantFromUser
         if (!$user || TenantContext::active() || !$user->business_id || BusinessAccess::isAdmin($user)) {
             return $next($request);
         }
+        BusinessStatusGate::check((int) $user->business_id, $request, true);
         return TenantContext::run((int) $user->business_id, fn() => $next($request));
     }
 }

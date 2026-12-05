@@ -106,6 +106,7 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
                     $query->where('type', request('type'));
             })
             ->where('app_hidden', false)
+            ->whereIn('status', \App\Constants\BusinessStatus::OPERATING)
             ->orderByDesc('id')->paginate(request('per-page', 15));
     }
 

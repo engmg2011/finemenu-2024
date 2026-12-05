@@ -72,11 +72,17 @@ class Business extends Model
 {
     use Localizable, Settable, Contactable, Orderable, Mediable, Discountable, Contentable, Configurable;
 
-    protected $guarded = ['id'];
+    // Status is changed only by platform admins (BusinessStatusController), never by mass assignment
+    protected $guarded = ['id', 'status', 'status_reason', 'status_changed_at'];
     protected $table = "business";
     protected $casts = ['app_hidden' => 'boolean'];
     // Loaded by getConfig(); holds secrets, so never part of a business response
-    protected $hidden = ['configurations'];
+    protected $hidden = ['configurations', 'status_reason'];
+
+    public function isOperating(): bool
+    {
+        return in_array($this->status ?? \App\Constants\BusinessStatus::ACTIVE, \App\Constants\BusinessStatus::OPERATING, true);
+    }
 
     public function user()
     {

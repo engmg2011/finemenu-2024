@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Branch;
 use App\Models\Business;
 use App\Services\BusinessAccess;
+use App\Tenancy\BusinessStatusGate;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class SetTenantFromRoute
         if ($businessId === null) {
             return $next($request);
         }
+        BusinessStatusGate::check($businessId, $request, false);
         return TenantContext::run($businessId, fn() => $next($request));
     }
 }

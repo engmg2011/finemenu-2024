@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\BusinessAccess;
+use App\Tenancy\BusinessStatusGate;
 use App\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class SameBusinessMiddleware
             if ($branchId !== null) {
                 BusinessAccess::assertBranchInBusiness($branchId, $businessId);
             }
+            BusinessStatusGate::check($businessId, $request, true);
             // From here on, models using BelongsToTenant only see this business's rows
             TenantContext::set($businessId);
             try {
