@@ -133,4 +133,13 @@ class TenantQueueCacheTest extends TestCase
         Sanctum::actingAs($this->bizA->user, [], 'sanctum');
         $this->getJson('/api/purge-cache')->assertForbidden();
     }
+
+    public function test_push_test_routes_are_admin_only(): void
+    {
+        $this->getJson('/api/send')->assertUnauthorized();
+        $this->getJson('/api/sendOS')->assertUnauthorized();
+        Sanctum::actingAs($this->bizA->user, [], 'sanctum');
+        $this->getJson('/api/send')->assertForbidden();
+        $this->getJson('/api/sendOS')->assertForbidden();
+    }
 }

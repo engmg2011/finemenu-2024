@@ -242,29 +242,31 @@ Route::get('orders-app-version', [WebAppController::class, 'OrdersAppVersion']);
 
 Route::get('business-types', [WebAppController::class, 'businessTypes']);
 
-Route::get('send', [WebAppController::class, 'send']);
+// Push-notification test endpoints: platform admins only (they used to be public)
+Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN]], function () {
+    Route::get('send', [WebAppController::class, 'send']);
 
-
-Route::get('sendOS', function () {
-    $playerIds = [
-        '41da9a85-51d1-4463-bb1f-d8190bf8ada2'
-    ];
-    $business = \App\Models\Business::find(4);
-    $oneSignal = new OneSignalClient(
-        $business->getConfig(ConfigurationConstants::QR_ONESIGNAL_APP_ID),
-        $business->getConfig(ConfigurationConstants::QR_ONESIGNAL_REST_API_KEY),
-        ''
-    );
-    $oneSignal->sendNotificationToUser(
-        "Your notification message a2",
-        $playerIds,
-        $url = null,
-        $data = null,
-        $buttons = null,
-        $schedule = null,
-        $headings = "Notification Title",
-        $subtitle = null
-    );
+    Route::get('sendOS', function () {
+        $playerIds = [
+            '41da9a85-51d1-4463-bb1f-d8190bf8ada2'
+        ];
+        $business = \App\Models\Business::find(4);
+        $oneSignal = new OneSignalClient(
+            $business->getConfig(ConfigurationConstants::QR_ONESIGNAL_APP_ID),
+            $business->getConfig(ConfigurationConstants::QR_ONESIGNAL_REST_API_KEY),
+            ''
+        );
+        $oneSignal->sendNotificationToUser(
+            "Your notification message a2",
+            $playerIds,
+            $url = null,
+            $data = null,
+            $buttons = null,
+            $schedule = null,
+            $headings = "Notification Title",
+            $subtitle = null
+        );
+    });
 });
 
 Route::get('car-brands', [WebAppController::class, 'carBrands']);
