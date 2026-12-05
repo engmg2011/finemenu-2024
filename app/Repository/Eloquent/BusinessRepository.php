@@ -132,11 +132,15 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
         // create a business and assign owner permission
         $business = $this->createModel($businessData);
         // Self-service sign-ups start on a trial (see config/saas.php)
-        $business->forceFill([
-            'status' => \App\Constants\BusinessStatus::TRIAL,
+        $business->forceFill(['status' => \App\Constants\BusinessStatus::TRIAL, 'status_changed_at' => now()])->save();
+        $trialPlan = config('saas.trial_plan');
+        $business->subscriptions()->create([
+            'plan_id' => $trialPlan ? \App\Models\Plan::where('slug', $trialPlan)->value('id') : null,
+            'status' => \App\Models\BusinessSubscription::TRIALING,
             'trial_ends_at' => now()->addDays(config('saas.trial_days')),
-            'status_changed_at' => now(),
-        ])->save();
+            'current_period_start' => now(),
+            'provider' => \App\Models\BusinessSubscription::PROVIDER_MANUAL,
+        ]);
         $user->update(['business_id' => $business->id]);
         // To allow dashboard pages access
         $this->setOwnerAllServicesPermissions($business->id, $user->id);

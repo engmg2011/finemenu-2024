@@ -242,11 +242,21 @@ Route::get('orders-app-version', [WebAppController::class, 'OrdersAppVersion']);
 
 Route::get('business-types', [WebAppController::class, 'businessTypes']);
 
-// Business lifecycle (active / trial / suspended / closed): platform admins only
-Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN], 'prefix' => 'admin/businesses/{id}'], function () {
-    Route::get('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'show']);
-    Route::post('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'update']);
+// Business lifecycle (active / trial / suspended / closed) and billing: platform admins only
+Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN], 'prefix' => 'admin'], function () {
+    Route::group(['prefix' => 'businesses/{id}'], function () {
+        Route::get('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'show']);
+        Route::post('status', [\App\Http\Controllers\Admin\BusinessStatusController::class, 'update']);
+        Route::get('subscriptions', [\App\Http\Controllers\Admin\BusinessSubscriptionController::class, 'index']);
+        Route::post('subscriptions', [\App\Http\Controllers\Admin\BusinessSubscriptionController::class, 'create']);
+    });
+    Route::get('plans', [\App\Http\Controllers\Admin\PlansController::class, 'index']);
+    Route::post('plans', [\App\Http\Controllers\Admin\PlansController::class, 'create']);
+    Route::post('plans/{id}', [\App\Http\Controllers\Admin\PlansController::class, 'update']);
 });
+
+// Plans on offer (pricing page)
+Route::get('plans', [\App\Http\Controllers\SubscriptionInfoController::class, 'plans']);
 
 // Push-notification test endpoints: platform admins only (they used to be public)
 Route::group(['middleware' => ['auth:sanctum', 'role:' . RolesConstants::ADMIN]], function () {

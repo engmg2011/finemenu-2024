@@ -73,15 +73,26 @@ class Business extends Model
     use Localizable, Settable, Contactable, Orderable, Mediable, Discountable, Contentable, Configurable;
 
     // Status is changed only by platform admins (BusinessStatusController), never by mass assignment
-    protected $guarded = ['id', 'status', 'status_reason', 'status_changed_at', 'trial_ends_at'];
+    protected $guarded = ['id', 'status', 'status_reason', 'status_changed_at'];
     protected $table = "business";
-    protected $casts = ['app_hidden' => 'boolean', 'trial_ends_at' => 'datetime', 'status_changed_at' => 'datetime'];
+    protected $casts = ['app_hidden' => 'boolean', 'status_changed_at' => 'datetime'];
     // Loaded by getConfig(); holds secrets, so never part of a business response
     protected $hidden = ['configurations', 'status_reason'];
 
     public function isOperating(): bool
     {
         return in_array($this->status ?? \App\Constants\BusinessStatus::ACTIVE, \App\Constants\BusinessStatus::OPERATING, true);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(BusinessSubscription::class);
+    }
+
+    /** Current subscription: the latest one. */
+    public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BusinessSubscription::class)->latestOfMany('id');
     }
 
     public function user()

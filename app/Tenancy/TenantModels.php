@@ -10,7 +10,7 @@ final class TenantModels
         \App\Models\Reservation::class, \App\Models\Invoice::class, \App\Models\Holiday::class,
         \App\Models\Coupon::class, \App\Models\LandingPage::class, \App\Models\Audit::class, \App\Models\Area::class,
         \App\Models\DietPlan::class, \App\Models\DietPlanSubscription::class, \App\Models\Bookmark::class,
-        \App\Models\Order::class, \App\Models\Seat::class,
+        \App\Models\Order::class, \App\Models\Seat::class, \App\Models\BusinessSubscription::class,
     ];
 
     /** Models using BelongsToTenantThroughParent (owned through the record they're attached to). */

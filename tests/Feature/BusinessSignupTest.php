@@ -58,7 +58,10 @@ class BusinessSignupTest extends TestCase
         $this->assertSame($user->id, $business->user_id);
         $this->assertSame('chalet', $business->type);
         $this->assertSame(BusinessStatus::TRIAL, $business->status);
-        $this->assertTrue($business->trial_ends_at->between(now()->addDays(13), now()->addDays(15)));
+        $subscription = $business->subscription;
+        $this->assertSame(\App\Models\BusinessSubscription::TRIALING, $subscription->status);
+        $this->assertNull($subscription->plan_id, 'no trial plan configured: no limits during the trial');
+        $this->assertTrue($subscription->trial_ends_at->between(now()->addDays(13), now()->addDays(15)));
         $this->assertTrue($user->hasRole(RolesConstants::BUSINESS_OWNER));
         $this->assertSame(1, Menu::withoutGlobalScopes()->where('business_id', $business->id)->count());
         $this->assertSame(1, Branch::withoutGlobalScopes()->where('business_id', $business->id)->count());

@@ -225,6 +225,8 @@ Route::group(['middleware' => ['throttle:1000,1',
                 Route::post('/{modelId}', [UsersController::class, 'update']);
             });
 
+            Route::get('subscription', [\App\Http\Controllers\SubscriptionInfoController::class, 'current']);
+
             Route::group(['prefix' => 'config'], function () {
                 Route::post('/', [ConfigurationsController::class, 'setBusinessConfig']);
             });
