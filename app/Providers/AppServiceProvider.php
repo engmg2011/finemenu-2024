@@ -15,7 +15,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Plan limits and modules: read once per request / job
+        $this->app->scoped(\App\Billing\PlanGate::class);
 
 //        if ($this->app->isLocal()) {
 //            $this->app->register(IdeHelperServiceProvider::class);

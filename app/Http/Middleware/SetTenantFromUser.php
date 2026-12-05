@@ -23,6 +23,7 @@ class SetTenantFromUser
             return $next($request);
         }
         BusinessStatusGate::check((int) $user->business_id, $request, true);
+        app(\App\Billing\PlanGate::class)->assertRouteAllowed((int) $user->business_id, $request->route());
         return TenantContext::run((int) $user->business_id, fn() => $next($request));
     }
 }

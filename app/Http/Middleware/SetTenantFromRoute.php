@@ -45,6 +45,10 @@ class SetTenantFromRoute
             return $next($request);
         }
         BusinessStatusGate::check($businessId, $request, false);
+        $user = auth('sanctum')->user();
+        if (!$user || !BusinessAccess::isAdmin($user)) {
+            app(\App\Billing\PlanGate::class)->assertRouteAllowed($businessId, $route);
+        }
         return TenantContext::run($businessId, fn() => $next($request));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Billing\PlanGate;
 use App\Constants\PermissionActions;
 use App\Constants\PermissionServices;
 use App\Models\Business;
@@ -33,6 +34,8 @@ class SubscriptionInfoController extends Controller
                 'ends_at' => $subscription->endsAt(),
                 'canceled_at' => $subscription->canceled_at,
             ] : null,
+            // {"branches": {"limit": 3, "used": 1}, ...}; a null limit is unlimited
+            'usage' => app(PlanGate::class)->usageReport($business->id),
         ]);
     }
 }

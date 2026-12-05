@@ -40,7 +40,7 @@ class PlansController extends Controller
             'limits' => ['sometimes', 'nullable', 'array:' . implode(',', Plan::LIMITS)],
             'limits.*' => ['nullable', 'integer', 'min:0'],
             'features' => ['sometimes', 'nullable', 'array'],
-            'features.*' => ['string', 'max:64'],
+            'features.*' => ['string', Rule::in(Plan::FEATURES)],
             'is_public' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'provider_ids' => ['sometimes', 'nullable', 'array'],

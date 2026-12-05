@@ -124,6 +124,22 @@ trait UsesSqliteBusinessSchema
                 $t->id(); $t->unsignedBigInteger('business_id')->nullable(); $t->timestamps();
             });
         }
+        // Billing: PlanGate reads the business's current plan on business routes
+        if (!Schema::hasTable('plans')) {
+            Schema::create('plans', function (Blueprint $t) {
+                $t->id(); $t->string('slug')->unique(); $t->string('name'); $t->decimal('price', 10, 3)->default(0);
+                $t->string('currency', 3)->default('USD'); $t->string('interval', 10)->default('month');
+                $t->json('limits')->nullable(); $t->json('features')->nullable(); $t->boolean('is_public')->default(true);
+                $t->boolean('is_active')->default(true); $t->json('provider_ids')->nullable(); $t->timestamps();
+            });
+            Schema::create('business_subscriptions', function (Blueprint $t) {
+                $t->id(); $t->unsignedBigInteger('business_id'); $t->unsignedBigInteger('plan_id')->nullable();
+                $t->string('status', 20); $t->timestamp('trial_ends_at')->nullable();
+                $t->timestamp('current_period_start')->nullable(); $t->timestamp('current_period_end')->nullable();
+                $t->timestamp('canceled_at')->nullable(); $t->string('provider', 20)->nullable();
+                $t->string('provider_subscription_id')->nullable(); $t->timestamps();
+            });
+        }
         if (!Schema::hasTable('landing_page_widgets')) {
             Schema::create('landing_page_widgets', function (Blueprint $t) {
                 $t->id(); $t->unsignedBigInteger('landing_page_id')->nullable(); $t->timestamps();

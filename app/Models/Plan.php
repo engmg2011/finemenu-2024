@@ -15,6 +15,15 @@ class Plan extends Model
     /** Limit keys a plan may set. */
     public const LIMITS = ['branches', 'staff', 'items'];
 
+    /** Modules a plan may include (Billing\PlanGate::FEATURE_SEGMENTS maps routes to them). */
+    public const FEATURE_RESERVATIONS = 'reservations';
+    public const FEATURE_ORDERS = 'orders';
+    public const FEATURE_COUPONS = 'coupons';
+    public const FEATURE_LANDING_PAGES = 'landing_pages';
+    public const FEATURE_DIET_PLANS = 'diet_plans';
+    public const FEATURES = [self::FEATURE_RESERVATIONS, self::FEATURE_ORDERS, self::FEATURE_COUPONS,
+        self::FEATURE_LANDING_PAGES, self::FEATURE_DIET_PLANS];
+
     protected $guarded = ['id'];
 
     protected $casts = [

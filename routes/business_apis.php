@@ -87,7 +87,7 @@ Route::group(['middleware' => ['throttle:1000,1',
             // Business branches
             Route::group(['prefix' => 'branches'], function () {
                 Route::get('/', [BranchesController::class, 'index']);
-                Route::post('/', [BranchesController::class, 'createModel']);
+                Route::post('/', [BranchesController::class, 'createModel'])->middleware('plan.limit:branches');
                 Route::post('/sort', [BranchesController::class, 'sort']);
 
                 Route::group(['prefix' => '/{branchId}'], function () {
@@ -196,7 +196,7 @@ Route::group(['middleware' => ['throttle:1000,1',
                 Route::get('/', [ItemsController::class, 'index']);
                 Route::get('/search', [ItemsController::class, 'search']);
                 Route::get('/{id}', [ItemsController::class, 'show']);
-                Route::post('/', [ItemsController::class, 'create']);
+                Route::post('/', [ItemsController::class, 'create'])->middleware('plan.limit:items');
                 Route::post('/sort', [ItemsController::class, 'sort']);
                 Route::post('/{id}', [ItemsController::class, 'update']);
 
@@ -220,9 +220,9 @@ Route::group(['middleware' => ['throttle:1000,1',
             Route::group(['prefix' => 'users',], function () {
                 Route::get('/', [UsersController::class, 'index']);
                 Route::get('/{userId}', [UsersController::class, 'show']);
-                Route::post('/', [UsersController::class, 'create']);
+                Route::post('/', [UsersController::class, 'create'])->middleware('plan.limit:staff');
                 Route::post('/search', [UsersController::class, 'search']);
-                Route::post('/{modelId}', [UsersController::class, 'update']);
+                Route::post('/{modelId}', [UsersController::class, 'update'])->middleware('plan.limit:staff');
             });
 
             Route::get('subscription', [\App\Http\Controllers\SubscriptionInfoController::class, 'current']);

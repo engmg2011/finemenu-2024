@@ -39,6 +39,9 @@ class SameBusinessMiddleware
                 BusinessAccess::assertBranchInBusiness($branchId, $businessId);
             }
             BusinessStatusGate::check($businessId, $request, true);
+            if (!BusinessAccess::isAdmin($user)) {
+                app(\App\Billing\PlanGate::class)->assertRouteAllowed($businessId, $route);
+            }
             // From here on, models using BelongsToTenant only see this business's rows
             TenantContext::set($businessId);
             try {
