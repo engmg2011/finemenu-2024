@@ -48,8 +48,8 @@ class BillingReminders
         }
         $owner = User::find($business->user_id);
         $email = trim((string) $owner?->email);
-        $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
         $phone = trim((string) $owner?->phone) ?: null;
+        $email = filter_var($email, FILTER_VALIDATE_EMAIL) && !$this->isPlaceholderEmail($email, $phone) ? $email : null;
         $channel = $email ? 'mail' : ($phone && $this->sms->configured() ? 'sms' : null);
         if (!$channel) {
             return null;
@@ -94,6 +94,14 @@ class BillingReminders
                 ? [self::ENDING, $coverage['lapses_at']] : null,
             default => null,
         };
+    }
+
+    /** Phone sign-ups get {phone}@{app.domain} as their email (RegisterController): nobody reads it. */
+    private function isPlaceholderEmail(string $email, ?string $phone): bool
+    {
+        $domain = (string) config('app.domain');
+        return ($domain !== '' && str_ends_with(strtolower($email), '@' . strtolower($domain)))
+            || ($phone !== null && strtolower($email) === strtolower($phone) . '@');
     }
 
     private function reason(?BusinessSubscription $subscription): string

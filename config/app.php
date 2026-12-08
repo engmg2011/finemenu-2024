@@ -55,6 +55,9 @@ return [
     |
     */
 
+    // Phone sign-ups get the placeholder email {phone}@{domain} (RegisterController)
+    'domain' => env('APP_DOMAIN'),
+
     'url' => env('APP_URL', 'http://localhost'),
 
 //    'forceScheme' => 'https',

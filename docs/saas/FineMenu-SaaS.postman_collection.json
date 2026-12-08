@@ -1,0 +1,2687 @@
+{
+  "info": {
+    "_postman_id": "1b605e0c-bf85-52de-a8d8-60ca38503a11",
+    "name": "FineMenu SaaS — sign-up, billing, plans, status",
+    "description": "Endpoints added or changed by the SaaS work (branch `saas`). Read **docs/saas/FRONTEND_GUIDE.md** for the full picture, including behaviour changes on existing endpoints.\n\n**Variables:** `base_url` (with `/api`), `token` (business owner / staff), `admin_token` (platform admin), `business_id`, `branch_id`, `plan_id`.\n\nEvery example response was recorded from the backend. Dates are ISO 8601 UTC.\n\n**Error codes to handle everywhere** (HTTP 403, JSON `code`): `plan_limit_reached`, `plan_feature_unavailable`, `business_suspended`, `business_closed`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "business_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "branch_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "plan_id",
+      "value": "2",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Sign-up (business owner)",
+      "description": "Self-service sign-up. Flow: `send-code` → user types the code → `register`.\n\nSending **both** `businessName` and `businessType` creates a business owner with a new business, its first menu and branch, and a **14-day trial**. Send **neither** for a plain customer account. Sending one without the other is a validation error.\n\nValidation errors on these routes are **HTTP 400** `{message, errors}` (not 422).",
+      "item": [
+        {
+          "name": "Send verification code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/send-code",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "send-code"
+              ]
+            },
+            "description": "Sends a one-time code by SMS (`phone`) or email (`email`). Unchanged by the SaaS work; listed for the flow.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"96550001001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register business owner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Creates the user, business (status `trial`), menu, branch, owner permissions and token in **one transaction**: on any failure nothing is created.\n\n- `businessName`: 2–100 characters, must contain a letter or digit. Required when `businessType` is sent.\n- `businessType`: one of `GET /business-types`. Required when `businessName` is sent.\n- Business, first menu and first branch share a unique slug (`sea-view`, then `sea-view-2`, ...).\n- Phone-only sign-ups get the placeholder email `{phone}@{APP_DOMAIN}`; do not show it to the user as their email.\n\nSave `token` as `{{token}}` and `business_id` as `{{business_id}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ahmed Ali\",\n  \"phone\": \"96550001001\",\n  \"code\": \"123456\",\n  \"password\": \"secret-123\",\n  \"password_confirmation\": \"secret-123\",\n  \"businessName\": \"Sea View\",\n  \"businessType\": \"chalet\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 owner created, trial started",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Creates the user, business (status `trial`), menu, branch, owner permissions and token in **one transaction**: on any failure nothing is created.\n\n- `businessName`: 2–100 characters, must contain a letter or digit. Required when `businessType` is sent.\n- `businessType`: one of `GET /business-types`. Required when `businessName` is sent.\n- Business, first menu and first branch share a unique slug (`sea-view`, then `sea-view-2`, ...).\n- Phone-only sign-ups get the placeholder email `{phone}@{APP_DOMAIN}`; do not show it to the user as their email.\n\nSave `token` as `{{token}}` and `business_id` as `{{business_id}}`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ahmed Ali\",\n  \"phone\": \"96550001001\",\n  \"code\": \"123456\",\n  \"password\": \"secret-123\",\n  \"password_confirmation\": \"secret-123\",\n  \"businessName\": \"Sea View\",\n  \"businessType\": \"chalet\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"name\": \"Ahmed Ali\",\n  \"phone\": \"96550001001\",\n  \"phone_verified_at\": \"2026-12-08T10:00:00.000000Z\",\n  \"registration_source\": \"mobile_app\",\n  \"email\": \"96550001001@finemenu.net\",\n  \"dashboard_access\": true,\n  \"is_employee\": true,\n  \"updated_at\": \"2026-12-08T10:00:00.000000Z\",\n  \"created_at\": \"2026-12-08T10:00:00.000000Z\",\n  \"id\": 1,\n  \"business_id\": 1,\n  \"device\": {\n    \"device_name\": \"ahmed_ali-7405\",\n    \"user_id\": 1,\n    \"token_id\": 1,\n    \"os\": \"Symfony\",\n    \"onesignal_token\": null,\n    \"version\": null,\n    \"info\": null,\n    \"last_active\": \"2026-12-08T10:00:00.000000Z\",\n    \"updated_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"created_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"id\": 1\n  },\n  \"profile_photo_url\": \"https://ui-avatars.com/api/?name=A+A&color=7F9CF5&background=EBF4FF\",\n  \"business_control\": null,\n  \"token\": \"1|f3Kx9mQ2...plain-text-sanctum-token\"\n}"
+            },
+            {
+              "name": "400 invalid business type",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "Creates the user, business (status `trial`), menu, branch, owner permissions and token in **one transaction**: on any failure nothing is created.\n\n- `businessName`: 2–100 characters, must contain a letter or digit. Required when `businessType` is sent.\n- `businessType`: one of `GET /business-types`. Required when `businessName` is sent.\n- Business, first menu and first branch share a unique slug (`sea-view`, then `sea-view-2`, ...).\n- Phone-only sign-ups get the placeholder email `{phone}@{APP_DOMAIN}`; do not show it to the user as their email.\n\nSave `token` as `{{token}}` and `business_id` as `{{business_id}}`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ahmed Ali\",\n  \"phone\": \"96550001001\",\n  \"code\": \"123456\",\n  \"password\": \"secret-123\",\n  \"password_confirmation\": \"secret-123\",\n  \"businessName\": \"Sea View\",\n  \"businessType\": \"chalet\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"error occurred\",\n  \"errors\": {\n    \"businessType\": [\n      \"The selected business type is invalid.\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Register customer (no business)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Same route without `businessName` / `businessType`: a plain user, no business.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sara\",\n  \"phone\": \"96550001009\",\n  \"code\": \"123456\",\n  \"password\": \"secret-123\",\n  \"password_confirmation\": \"secret-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Plans & subscription (owner dashboard)",
+      "description": "Everything the dashboard's **Billing** page needs.\n\n- `GET /plans` (public) for the pricing table.\n- `GET business/{id}/subscription` for the current plan, usage against limits and **coverage** (show a warning banner when `coverage.state` is `grace`).\n- `checkout` returns PayPal's `approve_url`: send the browser there. PayPal sends the owner back to the backend, which redirects to `SAAS_BILLING_RETURN_URL?billing=success|pending|canceled|unknown`.\n- `cancel` stops renewal; the plan stays until `ends_at`.\n\nCheckout and cancel need the **Business → Update** permission (owner). Reading the subscription needs **Business → Read**. Both stay available while the business is suspended, so an owner can always pay.",
+      "item": [
+        {
+          "name": "List plans (pricing page)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/plans",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "plans"
+              ]
+            },
+            "description": "Public plans that can be bought, cheapest first.\n\n- `price` is a string with 3 decimals; `currency` is ISO (PayPal does not support KWD, so plans are in USD).\n- `limits`: `null` or a missing key = unlimited.\n- `features`: `null` = every module; otherwise the list of included modules (`reservations`, `orders`, `coupons`, `landing_pages`, `diet_plans`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 plans",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/plans",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "plans"
+                  ]
+                },
+                "description": "Public plans that can be bought, cheapest first.\n\n- `price` is a string with 3 decimals; `currency` is ISO (PayPal does not support KWD, so plans are in USD).\n- `limits`: `null` or a missing key = unlimited.\n- `features`: `null` = every module; otherwise the list of included modules (`reservations`, `orders`, `coupons`, `landing_pages`, `diet_plans`).",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": 3,\n    \"slug\": \"starter\",\n    \"name\": \"Starter\",\n    \"price\": \"12.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": {\n      \"branches\": 1,\n      \"staff\": 3,\n      \"items\": 100\n    },\n    \"features\": [\n      \"orders\"\n    ],\n    \"is_public\": true,\n    \"is_active\": true\n  },\n  {\n    \"id\": 2,\n    \"slug\": \"pro\",\n    \"name\": \"Pro\",\n    \"price\": \"19.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": {\n      \"branches\": 3,\n      \"staff\": 10,\n      \"items\": 500\n    },\n    \"features\": [\n      \"orders\",\n      \"reservations\",\n      \"coupons\"\n    ],\n    \"is_public\": true,\n    \"is_active\": true\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Current subscription, usage and coverage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/subscription",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "subscription"
+              ]
+            },
+            "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+          },
+          "response": [
+            {
+              "name": "200 on trial",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription"
+                  ]
+                },
+                "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"business_status\": \"trial\",\n  \"subscription\": {\n    \"status\": \"trialing\",\n    \"plan\": null,\n    \"trial_ends_at\": \"2026-12-22T10:00:00.000000Z\",\n    \"current_period_end\": null,\n    \"ends_at\": \"2026-12-22T10:00:00.000000Z\",\n    \"canceled_at\": null,\n    \"past_due_at\": null\n  },\n  \"coverage\": {\n    \"state\": \"covered\",\n    \"lapses_at\": \"2026-12-22T10:00:00.000000Z\",\n    \"suspends_at\": \"2026-12-29T10:00:00.000000Z\"\n  },\n  \"usage\": {\n    \"branches\": {\n      \"limit\": null,\n      \"used\": 1\n    },\n    \"staff\": {\n      \"limit\": null,\n      \"used\": 0\n    },\n    \"items\": {\n      \"limit\": null,\n      \"used\": 0\n    }\n  }\n}"
+            },
+            {
+              "name": "200 paying (active)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription"
+                  ]
+                },
+                "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"business_status\": \"active\",\n  \"subscription\": {\n    \"status\": \"active\",\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    },\n    \"trial_ends_at\": null,\n    \"current_period_end\": \"2027-01-08T10:00:00.000000Z\",\n    \"ends_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"canceled_at\": null,\n    \"past_due_at\": null\n  },\n  \"coverage\": {\n    \"state\": \"covered\",\n    \"lapses_at\": null,\n    \"suspends_at\": null\n  },\n  \"usage\": {\n    \"branches\": {\n      \"limit\": 3,\n      \"used\": 1\n    },\n    \"staff\": {\n      \"limit\": 10,\n      \"used\": 0\n    },\n    \"items\": {\n      \"limit\": 500,\n      \"used\": 0\n    }\n  }\n}"
+            },
+            {
+              "name": "200 cancelled, still paid until ends_at",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription"
+                  ]
+                },
+                "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"business_status\": \"active\",\n  \"subscription\": {\n    \"status\": \"canceled\",\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    },\n    \"trial_ends_at\": null,\n    \"current_period_end\": \"2027-01-08T10:00:00.000000Z\",\n    \"ends_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"canceled_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"past_due_at\": null\n  },\n  \"coverage\": {\n    \"state\": \"covered\",\n    \"lapses_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"suspends_at\": \"2027-01-15T10:00:00.000000Z\"\n  },\n  \"usage\": {\n    \"branches\": {\n      \"limit\": 3,\n      \"used\": 3\n    },\n    \"staff\": {\n      \"limit\": 10,\n      \"used\": 0\n    },\n    \"items\": {\n      \"limit\": 500,\n      \"used\": 0\n    }\n  }\n}"
+            },
+            {
+              "name": "200 grace period: show the warning banner",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription"
+                  ]
+                },
+                "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"business_status\": \"active\",\n  \"subscription\": {\n    \"status\": \"canceled\",\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    },\n    \"trial_ends_at\": null,\n    \"current_period_end\": \"2027-01-08T10:00:00.000000Z\",\n    \"ends_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"canceled_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"past_due_at\": null\n  },\n  \"coverage\": {\n    \"state\": \"grace\",\n    \"lapses_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"suspends_at\": \"2027-01-15T10:00:00.000000Z\"\n  },\n  \"usage\": {\n    \"branches\": {\n      \"limit\": 3,\n      \"used\": 3\n    },\n    \"staff\": {\n      \"limit\": 10,\n      \"used\": 0\n    },\n    \"items\": {\n      \"limit\": 500,\n      \"used\": 0\n    }\n  }\n}"
+            },
+            {
+              "name": "200 lapsed: business suspended",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription"
+                  ]
+                },
+                "description": "The business's current plan.\n\n| field | meaning |\n|---|---|\n| `business_status` | `trial`, `active`, `suspended`, `closed` |\n| `subscription.status` | `trialing`, `active`, `past_due` (payment failed), `canceled` |\n| `subscription.plan` | `null` during a trial with no trial plan = no limits |\n| `subscription.ends_at` | trial end, or end of the paid period (`null` = renews / never ends) |\n| `coverage.state` | `covered`, `grace` (show a warning: suspended on `suspends_at`), `lapsed` (suspended) |\n| `usage.{branches,staff,items}` | `{limit, used}`; `limit: null` = unlimited |\n\n`subscription` is `null` only for businesses billing doesn't manage."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"business_status\": \"suspended\",\n  \"subscription\": {\n    \"status\": \"canceled\",\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    },\n    \"trial_ends_at\": null,\n    \"current_period_end\": \"2027-01-08T10:00:00.000000Z\",\n    \"ends_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"canceled_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"past_due_at\": null\n  },\n  \"coverage\": {\n    \"state\": \"lapsed\",\n    \"lapses_at\": \"2027-01-08T10:00:00.000000Z\",\n    \"suspends_at\": \"2027-01-15T10:00:00.000000Z\"\n  },\n  \"usage\": {\n    \"branches\": {\n      \"limit\": 3,\n      \"used\": 3\n    },\n    \"staff\": {\n      \"limit\": 10,\n      \"used\": 0\n    },\n    \"items\": {\n      \"limit\": 500,\n      \"used\": 0\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Checkout (pay for a plan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/subscription/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "subscription",
+                "checkout"
+              ]
+            },
+            "description": "Starts a PayPal subscription for `plan` (a plan **slug**). Redirect the browser to `approve_url`.\n\n- The current plan doesn't change until PayPal confirms the payment.\n- Paying for another plan while one is active switches plans: the old PayPal subscription is cancelled once the new one is active.\n- `provider` is optional (`paypal`, the only one for now).\n\nErrors: 403 without Business → Update, 422 plan not available / not payable with the provider, 502 PayPal unreachable (try again).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"pro\",\n  \"provider\": \"paypal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 approval URL",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription/checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription",
+                    "checkout"
+                  ]
+                },
+                "description": "Starts a PayPal subscription for `plan` (a plan **slug**). Redirect the browser to `approve_url`.\n\n- The current plan doesn't change until PayPal confirms the payment.\n- Paying for another plan while one is active switches plans: the old PayPal subscription is cancelled once the new one is active.\n- `provider` is optional (`paypal`, the only one for now).\n\nErrors: 403 without Business → Update, 422 plan not available / not payable with the provider, 502 PayPal unreachable (try again).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plan\": \"pro\",\n  \"provider\": \"paypal\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"approve_url\": \"https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-7RT55522BK123456X\"\n}"
+            },
+            {
+              "name": "422 plan not available",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription/checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription",
+                    "checkout"
+                  ]
+                },
+                "description": "Starts a PayPal subscription for `plan` (a plan **slug**). Redirect the browser to `approve_url`.\n\n- The current plan doesn't change until PayPal confirms the payment.\n- Paying for another plan while one is active switches plans: the old PayPal subscription is cancelled once the new one is active.\n- `provider` is optional (`paypal`, the only one for now).\n\nErrors: 403 without Business → Update, 422 plan not available / not payable with the provider, 502 PayPal unreachable (try again).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plan\": \"pro\",\n  \"provider\": \"paypal\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"This plan is not available\"\n}"
+            },
+            {
+              "name": "502 PayPal unavailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription/checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription",
+                    "checkout"
+                  ]
+                },
+                "description": "Starts a PayPal subscription for `plan` (a plan **slug**). Redirect the browser to `approve_url`.\n\n- The current plan doesn't change until PayPal confirms the payment.\n- Paying for another plan while one is active switches plans: the old PayPal subscription is cancelled once the new one is active.\n- `provider` is optional (`paypal`, the only one for now).\n\nErrors: 403 without Business → Update, 422 plan not available / not payable with the provider, 502 PayPal unreachable (try again).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plan\": \"pro\",\n  \"provider\": \"paypal\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Gateway",
+              "code": 502,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"The payment provider is not available, try again later\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel subscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/subscription/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "subscription",
+                "cancel"
+              ]
+            },
+            "description": "Stops renewal at PayPal. The business keeps the plan until `ends_at`, then gets the grace period, then is suspended unless it pays again.\n\n`reason` is optional (max 128 characters are sent to PayPal).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Too expensive\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 cancelled",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription",
+                    "cancel"
+                  ]
+                },
+                "description": "Stops renewal at PayPal. The business keeps the plan until `ends_at`, then gets the grace period, then is suspended unless it pays again.\n\n`reason` is optional (max 128 characters are sent to PayPal).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Too expensive\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"canceled\",\n  \"ends_at\": \"2027-01-08T10:00:00.000000Z\"\n}"
+            },
+            {
+              "name": "422 nothing to cancel",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/subscription/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "subscription",
+                    "cancel"
+                  ]
+                },
+                "description": "Stops renewal at PayPal. The business keeps the plan until `ends_at`, then gets the grace period, then is suspended unless it pays again.\n\n`reason` is optional (max 128 characters are sent to PayPal).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Too expensive\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"There is no paid subscription to cancel\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. PayPal redirects (backend, for reference)",
+      "description": "The frontend **does not call these**. They are where PayPal sends the owner's browser after checkout; the backend re-reads the subscription from PayPal and redirects to the dashboard:\n\n`{SAAS_BILLING_RETURN_URL}?billing=success` — paid, plan active\n`?billing=pending` — PayPal hasn't confirmed yet (the webhook will finish it; refresh the subscription in a few seconds)\n`?billing=canceled` — the owner backed out at PayPal\n`?billing=unknown` — unknown subscription\n\nThe dashboard billing page should read `billing` and then call `GET business/{id}/subscription`. The webhook (`POST /billing/paypal/webhook`) is PayPal → backend only.",
+      "item": [
+        {
+          "name": "PayPal return",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billing/paypal/return?subscription_id=I-8KX2Y3ZP4QRS&ba_token=BA-7RT55522BK123456X&token=7RT55522BK123456X",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billing",
+                "paypal",
+                "return"
+              ],
+              "query": [
+                {
+                  "key": "subscription_id",
+                  "value": "I-8KX2Y3ZP4QRS",
+                  "description": "added by PayPal"
+                },
+                {
+                  "key": "ba_token",
+                  "value": "BA-7RT55522BK123456X"
+                },
+                {
+                  "key": "token",
+                  "value": "7RT55522BK123456X"
+                }
+              ]
+            },
+            "description": "PayPal redirects here after approval.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "302 to the dashboard",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/billing/paypal/return?subscription_id=I-8KX2Y3ZP4QRS&ba_token=BA-7RT55522BK123456X&token=7RT55522BK123456X",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "billing",
+                    "paypal",
+                    "return"
+                  ],
+                  "query": [
+                    {
+                      "key": "subscription_id",
+                      "value": "I-8KX2Y3ZP4QRS",
+                      "description": "added by PayPal"
+                    },
+                    {
+                      "key": "ba_token",
+                      "value": "BA-7RT55522BK123456X"
+                    },
+                    {
+                      "key": "token",
+                      "value": "7RT55522BK123456X"
+                    }
+                  ]
+                },
+                "description": "PayPal redirects here after approval.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Found",
+              "code": 302,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Location",
+                  "value": "https://dashboard.example.com/billing?billing=success"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "PayPal cancel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/billing/paypal/cancel?token=7RT55522BK123456X",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billing",
+                "paypal",
+                "cancel"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "7RT55522BK123456X"
+                }
+              ]
+            },
+            "description": "PayPal redirects here when the owner backs out.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "302 to the dashboard",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/billing/paypal/cancel?token=7RT55522BK123456X",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "billing",
+                    "paypal",
+                    "cancel"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "7RT55522BK123456X"
+                    }
+                  ]
+                },
+                "description": "PayPal redirects here when the owner backs out.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Found",
+              "code": 302,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Location",
+                  "value": "https://dashboard.example.com/billing?billing=canceled"
+                }
+              ],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Business configuration",
+      "description": "Business settings stored as keys (`GET`/`POST business/{id}/config`).\n\n**Only these keys exist:**\n\n| key | who can read | value |\n|---|---|---|\n| `timezone` | everyone | a timezone, e.g. `Asia/Kuwait` |\n| `RESERVATIONS_MARGIN` | everyone | seconds, 0–604800 |\n| `QR_ONESIGNAL_APP_ID`, `ORDERS_ONESIGNAL_APP_ID` | everyone | string ≤ 64 |\n| `QR_ONESIGNAL_REST_API_KEY`, `QR_ONESIGNAL_USER_AUTH_KEY`, `ORDERS_ONESIGNAL_REST_API_KEY`, `ORDERS_ONESIGNAL_USER_AUTH_KEY` | staff with Settings → Read, **masked** (`********` + last 4) | string ≤ 255, encrypted |\n\nValues come back as strings.",
+      "item": [
+        {
+          "name": "Get config (public / apps before login)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "config"
+              ]
+            },
+            "description": "No token: only the public keys. Apps read OneSignal app ids and timezone from here.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 public keys only",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/config",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "config"
+                  ]
+                },
+                "description": "No token: only the public keys. Apps read OneSignal app ids and timezone from here.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": 2,\n    \"key\": \"QR_ONESIGNAL_APP_ID\",\n    \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n  },\n  {\n    \"id\": 4,\n    \"key\": \"RESERVATIONS_MARGIN\",\n    \"value\": \"3600\"\n  },\n  {\n    \"id\": 1,\n    \"key\": \"timezone\",\n    \"value\": \"Asia/Kuwait\"\n  }\n]"
+            },
+            {
+              "name": "404 business closed",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/config",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "config"
+                  ]
+                },
+                "description": "No token: only the public keys. Apps read OneSignal app ids and timezone from here.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Business not found\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get config (staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "config"
+              ]
+            },
+            "description": "With a token that has **Settings → Read**: every key, secrets masked. Without that permission you get the public view."
+          },
+          "response": [
+            {
+              "name": "200 staff view, secret masked",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/config",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "config"
+                  ]
+                },
+                "description": "With a token that has **Settings → Read**: every key, secrets masked. Without that permission you get the public view."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": 2,\n    \"key\": \"QR_ONESIGNAL_APP_ID\",\n    \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n  },\n  {\n    \"id\": 3,\n    \"key\": \"QR_ONESIGNAL_REST_API_KEY\",\n    \"value\": \"********1234\"\n  },\n  {\n    \"id\": 4,\n    \"key\": \"RESERVATIONS_MARGIN\",\n    \"value\": \"3600\"\n  },\n  {\n    \"id\": 1,\n    \"key\": \"timezone\",\n    \"value\": \"Asia/Kuwait\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Set config",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "config"
+              ]
+            },
+            "description": "Needs **Settings → Update**. Returns the staff view after saving.\n\n- Only the keys above; each value is validated. Any error rejects the whole request (422, per-item errors).\n- `value: null` removes the key.\n- Sending a masked secret back unchanged (`********1234`) keeps the stored value, so a settings form can post every field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"configurations\": [\n    {\n      \"key\": \"timezone\",\n      \"value\": \"Asia/Kuwait\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_APP_ID\",\n      \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_REST_API_KEY\",\n      \"value\": \"os_v2_app_abcdefghijklmnopqrstuvwx1234\"\n    },\n    {\n      \"key\": \"RESERVATIONS_MARGIN\",\n      \"value\": 3600\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 saved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/config",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "config"
+                  ]
+                },
+                "description": "Needs **Settings → Update**. Returns the staff view after saving.\n\n- Only the keys above; each value is validated. Any error rejects the whole request (422, per-item errors).\n- `value: null` removes the key.\n- Sending a masked secret back unchanged (`********1234`) keeps the stored value, so a settings form can post every field.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"configurations\": [\n    {\n      \"key\": \"timezone\",\n      \"value\": \"Asia/Kuwait\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_APP_ID\",\n      \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_REST_API_KEY\",\n      \"value\": \"os_v2_app_abcdefghijklmnopqrstuvwx1234\"\n    },\n    {\n      \"key\": \"RESERVATIONS_MARGIN\",\n      \"value\": 3600\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": 2,\n    \"key\": \"QR_ONESIGNAL_APP_ID\",\n    \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n  },\n  {\n    \"id\": 3,\n    \"key\": \"QR_ONESIGNAL_REST_API_KEY\",\n    \"value\": \"********1234\"\n  },\n  {\n    \"id\": 4,\n    \"key\": \"RESERVATIONS_MARGIN\",\n    \"value\": \"3600\"\n  },\n  {\n    \"id\": 1,\n    \"key\": \"timezone\",\n    \"value\": \"Asia/Kuwait\"\n  }\n]"
+            },
+            {
+              "name": "422 unknown key / invalid value",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/config",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "config"
+                  ]
+                },
+                "description": "Needs **Settings → Update**. Returns the staff view after saving.\n\n- Only the keys above; each value is validated. Any error rejects the whole request (422, per-item errors).\n- `value: null` removes the key.\n- Sending a masked secret back unchanged (`********1234`) keeps the stored value, so a settings form can post every field.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"configurations\": [\n    {\n      \"key\": \"timezone\",\n      \"value\": \"Asia/Kuwait\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_APP_ID\",\n      \"value\": \"5f0e3c1a-2b4d-4e6f-8a9b-0c1d2e3f4a5b\"\n    },\n    {\n      \"key\": \"QR_ONESIGNAL_REST_API_KEY\",\n      \"value\": \"os_v2_app_abcdefghijklmnopqrstuvwx1234\"\n    },\n    {\n      \"key\": \"RESERVATIONS_MARGIN\",\n      \"value\": 3600\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Unknown configuration key: PAYPAL_SECRET (and 1 more error)\",\n  \"errors\": {\n    \"configurations.0.key\": [\n      \"Unknown configuration key: PAYPAL_SECRET\"\n    ],\n    \"configurations.1.value\": [\n      \"The value field must be a valid timezone.\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Remove a config key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "config"
+              ]
+            },
+            "description": "`value: null` deletes the key.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"configurations\": [\n    {\n      \"key\": \"ORDERS_ONESIGNAL_APP_ID\",\n      \"value\": null\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Plan limits & modules (errors to handle)",
+      "description": "Creating more than the plan allows, or using a module outside the plan, is refused with **403** and a `code`. Show an \"Upgrade your plan\" prompt linking to billing.\n\n**`plan_limit_reached`** — `{message, code, limit_key, limit, used}` on:\n- `POST business/{id}/branches` (`branches`)\n- `POST business/{id}/items` (`items`)\n- `POST business/{id}/users` when the new user is staff (`is_employee` or `dashboard_access`) (`staff`)\n- `POST business/{id}/users/{userId}` with `is_employee: true` for a customer (`staff`)\n\nThe owner and customers don't count as staff. Editing is never limited.\n\n**`plan_feature_unavailable`** — `{message, code, feature}` on any route of a module the plan doesn't include: `reservations`, `orders`, `coupons`, `landing-pages` (`landing_pages`), `diet-plans` / `diet-plan-subscriptions` (`diet_plans`). This also applies to public / customer routes of that business.\n\nUse `usage` from `GET business/{id}/subscription` to disable \"Add\" buttons before the user hits the limit.",
+      "item": [
+        {
+          "name": "Create branch (limited)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches"
+              ]
+            },
+            "description": "Unchanged request; can now return `plan_limit_reached`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"sea-view-4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "403 plan limit reached",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/branches",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "branches"
+                  ]
+                },
+                "description": "Unchanged request; can now return `plan_limit_reached`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"sea-view-4\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"Your plan allows 3 branches. Upgrade to add more.\",\n  \"code\": \"plan_limit_reached\",\n  \"limit_key\": \"branches\",\n  \"limit\": 3,\n  \"used\": 3\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create item (limited)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items"
+              ]
+            },
+            "description": "Same body as before (abbreviated here); can now return `plan_limit_reached` (`items`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Club sandwich\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create staff user (limited)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "users"
+              ]
+            },
+            "description": "Counts against `staff` when `is_employee` or `dashboard_access` is set.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cashier 1\",\n  \"email\": \"cashier1@example.com\",\n  \"password\": \"secret-123\",\n  \"is_employee\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Module outside the plan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/landing-pages/home",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "landing-pages",
+                "home"
+              ]
+            },
+            "description": "Any route of a module the plan does not include."
+          },
+          "response": [
+            {
+              "name": "403 feature not in plan",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/landing-pages/home",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "landing-pages",
+                    "home"
+                  ]
+                },
+                "description": "Any route of a module the plan does not include."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"This feature is not included in your plan.\",\n  \"code\": \"plan_feature_unavailable\",\n  \"feature\": \"landing_pages\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Business status (suspended / closed)",
+      "description": "A business is `trial`, `active`, `suspended` or `closed`. Suspension comes from an admin or from billing (unpaid after the grace period). These errors can come from **any** business route:\n\n| status | public & customer routes | staff dashboard |\n|---|---|---|\n| `suspended` | 403 `business_suspended` | reads OK; writes 403 `business_suspended`; **billing routes still work** |\n| `closed` | 404 | 403 `business_closed` |\n\nSuspended and closed businesses are hidden from the public business list. Platform admins are never blocked.\n\nDashboard: on `business_suspended` show a banner (\"Your business is suspended\") with a link to billing; `GET business/{id}/subscription` tells you whether it's for billing (`coverage.state` = `lapsed`).",
+      "item": [
+        {
+          "name": "Write while suspended",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches"
+              ]
+            },
+            "description": "Any staff write on a suspended business.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "403 suspended",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/branches",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "branches"
+                  ]
+                },
+                "description": "Any staff write on a suspended business.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"This business is currently unavailable.\",\n  \"code\": \"business_suspended\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Public route while suspended",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/filter?from=2027-01-16 00:00:00&to=2027-01-17 00:00:00",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2027-01-16 00:00:00"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-17 00:00:00"
+                }
+              ]
+            },
+            "description": "Customer / public routes of a suspended business.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "403 suspended",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/filter?from=2027-01-16 00:00:00&to=2027-01-17 00:00:00",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "webapp",
+                    "business",
+                    "{{business_id}}",
+                    "branches",
+                    "{{branch_id}}",
+                    "reservations",
+                    "filter"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2027-01-16 00:00:00"
+                    },
+                    {
+                      "key": "to",
+                      "value": "2027-01-17 00:00:00"
+                    }
+                  ]
+                },
+                "description": "Customer / public routes of a suspended business.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"This business is currently unavailable.\",\n  \"code\": \"business_suspended\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Staff route on a closed business",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/menus",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "menus"
+              ]
+            },
+            "description": "Any staff route of a closed business."
+          },
+          "response": [
+            {
+              "name": "403 closed",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/menus",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "menus"
+                  ]
+                },
+                "description": "Any staff route of a closed business."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"This business is closed.\",\n  \"code\": \"business_closed\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Platform admin",
+      "description": "Admin panel only: every route needs a token of a user with the platform **admin** role (`{{admin_token}}`); others get 403. Grant the role with `php artisan app:grant-platform-admin`.",
+      "item": [
+        {
+          "name": "Plans",
+          "description": "Plans are never deleted: set `is_active: false`. `provider_ids.paypal` is the PayPal billing plan id (P-...), created in PayPal.",
+          "item": [
+            {
+              "name": "List all plans",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/plans",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "plans"
+                  ]
+                },
+                "description": "All plans including private / inactive ones and `provider_ids`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/plans",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "plans"
+                      ]
+                    },
+                    "description": "All plans including private / inactive ones and `provider_ids`.",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "[\n  {\n    \"id\": 1,\n    \"slug\": \"legacy\",\n    \"name\": \"Legacy\",\n    \"price\": \"0.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": null,\n    \"features\": null,\n    \"is_public\": false,\n    \"is_active\": false,\n    \"provider_ids\": null\n  },\n  {\n    \"id\": 3,\n    \"slug\": \"starter\",\n    \"name\": \"Starter\",\n    \"price\": \"12.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": {\n      \"branches\": 1,\n      \"staff\": 3,\n      \"items\": 100\n    },\n    \"features\": [\n      \"orders\"\n    ],\n    \"is_public\": true,\n    \"is_active\": true,\n    \"provider_ids\": {\n      \"paypal\": \"P-3RX065706M3469222L5IFM4I\"\n    }\n  },\n  {\n    \"id\": 2,\n    \"slug\": \"pro\",\n    \"name\": \"Pro\",\n    \"price\": \"19.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": {\n      \"branches\": 3,\n      \"staff\": 10,\n      \"items\": 500\n    },\n    \"features\": [\n      \"orders\",\n      \"reservations\",\n      \"coupons\"\n    ],\n    \"is_public\": true,\n    \"is_active\": true,\n    \"provider_ids\": {\n      \"paypal\": \"P-5ML4271244454362WXNWU5NQ\"\n    }\n  }\n]"
+                }
+              ]
+            },
+            {
+              "name": "Create plan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/plans",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "plans"
+                  ]
+                },
+                "description": "- `slug`: lowercase letters, digits, `-`; unique.\n- `price` ≥ 0; `currency` 3 letters (default USD); `interval` `month` | `year`.\n- `limits`: only `branches`, `staff`, `items` (integers ≥ 0, `null` = unlimited).\n- `features`: subset of `reservations`, `orders`, `coupons`, `landing_pages`, `diet_plans`; omit / `null` = all.\n- `is_public` (shown on the pricing page), `is_active` (can be bought); both default true.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slug\": \"pro\",\n  \"name\": \"Pro\",\n  \"price\": 19,\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"limits\": {\n    \"branches\": 3,\n    \"staff\": 10,\n    \"items\": 500\n  },\n  \"features\": [\n    \"orders\",\n    \"reservations\",\n    \"coupons\"\n  ],\n  \"provider_ids\": {\n    \"paypal\": \"P-5ML4271244454362WXNWU5NQ\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "201 created",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/plans",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "plans"
+                      ]
+                    },
+                    "description": "- `slug`: lowercase letters, digits, `-`; unique.\n- `price` ≥ 0; `currency` 3 letters (default USD); `interval` `month` | `year`.\n- `limits`: only `branches`, `staff`, `items` (integers ≥ 0, `null` = unlimited).\n- `features`: subset of `reservations`, `orders`, `coupons`, `landing_pages`, `diet_plans`; omit / `null` = all.\n- `is_public` (shown on the pricing page), `is_active` (can be bought); both default true.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"slug\": \"pro\",\n  \"name\": \"Pro\",\n  \"price\": 19,\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"limits\": {\n    \"branches\": 3,\n    \"staff\": 10,\n    \"items\": 500\n  },\n  \"features\": [\n    \"orders\",\n    \"reservations\",\n    \"coupons\"\n  ],\n  \"provider_ids\": {\n    \"paypal\": \"P-5ML4271244454362WXNWU5NQ\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"slug\": \"pro\",\n  \"name\": \"Pro\",\n  \"price\": \"19.000\",\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"limits\": {\n    \"branches\": 3,\n    \"staff\": 10,\n    \"items\": 500\n  },\n  \"features\": [\n    \"orders\",\n    \"reservations\",\n    \"coupons\"\n  ],\n  \"provider_ids\": {\n    \"paypal\": \"P-5ML4271244454362WXNWU5NQ\"\n  },\n  \"id\": 2\n}"
+                },
+                {
+                  "name": "422 invalid",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/plans",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "plans"
+                      ]
+                    },
+                    "description": "- `slug`: lowercase letters, digits, `-`; unique.\n- `price` ≥ 0; `currency` 3 letters (default USD); `interval` `month` | `year`.\n- `limits`: only `branches`, `staff`, `items` (integers ≥ 0, `null` = unlimited).\n- `features`: subset of `reservations`, `orders`, `coupons`, `landing_pages`, `diet_plans`; omit / `null` = all.\n- `is_public` (shown on the pricing page), `is_active` (can be bought); both default true.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"slug\": \"pro\",\n  \"name\": \"Pro\",\n  \"price\": 19,\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"limits\": {\n    \"branches\": 3,\n    \"staff\": 10,\n    \"items\": 500\n  },\n  \"features\": [\n    \"orders\",\n    \"reservations\",\n    \"coupons\"\n  ],\n  \"provider_ids\": {\n    \"paypal\": \"P-5ML4271244454362WXNWU5NQ\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Unprocessable Content",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"message\": \"The slug field format is invalid. (and 2 more errors)\",\n  \"errors\": {\n    \"slug\": [\n      \"The slug field format is invalid.\"\n    ],\n    \"price\": [\n      \"The price field must be at least 0.\"\n    ],\n    \"features.0\": [\n      \"The selected features.0 is invalid.\"\n    ]\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Update plan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/plans/{{plan_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "plans",
+                    "{{plan_id}}"
+                  ]
+                },
+                "description": "Send only the fields to change.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"price\": 12,\n  \"is_public\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "200 updated",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/plans/{{plan_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "plans",
+                        "{{plan_id}}"
+                      ]
+                    },
+                    "description": "Send only the fields to change.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"price\": 12,\n  \"is_public\": true\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 3,\n  \"slug\": \"starter\",\n  \"name\": \"Starter\",\n  \"price\": \"12.000\",\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"limits\": {\n    \"branches\": 1,\n    \"staff\": 3,\n    \"items\": 100\n  },\n  \"features\": [\n    \"orders\"\n  ],\n  \"is_public\": true,\n  \"is_active\": true,\n  \"provider_ids\": {\n    \"paypal\": \"P-3RX065706M3469222L5IFM4I\"\n  }\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Business status",
+          "description": "Suspend, close or reactivate a business. `by_billing: true` means billing suspended it and will lift it when paid; an admin change takes it over (billing never lifts it).",
+          "item": [
+            {
+              "name": "Get status",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/businesses/{{business_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "businesses",
+                    "{{business_id}}",
+                    "status"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "200 suspended by billing",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/businesses/{{business_id}}/status",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "businesses",
+                        "{{business_id}}",
+                        "status"
+                      ]
+                    },
+                    "description": "",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 1,\n  \"status\": \"suspended\",\n  \"reason\": \"Subscription not paid\",\n  \"changed_at\": \"2027-01-16T10:00:00.000000Z\",\n  \"by_billing\": true\n}"
+                }
+              ]
+            },
+            {
+              "name": "Set status",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/businesses/{{business_id}}/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "businesses",
+                    "{{business_id}}",
+                    "status"
+                  ]
+                },
+                "description": "`status`: `trial` | `active` | `suspended` | `closed`. `reason` is internal (not shown to the business). Clears the business's cached public pages.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"closed\",\n  \"reason\": \"Owner asked to close the account\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "200 closed",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/businesses/{{business_id}}/status",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "businesses",
+                        "{{business_id}}",
+                        "status"
+                      ]
+                    },
+                    "description": "`status`: `trial` | `active` | `suspended` | `closed`. `reason` is internal (not shown to the business). Clears the business's cached public pages.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"status\": \"closed\",\n  \"reason\": \"Owner asked to close the account\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": 1,\n  \"status\": \"closed\",\n  \"reason\": \"Owner asked to close the account\",\n  \"changed_at\": \"2027-01-16T10:00:00.000000Z\",\n  \"by_billing\": false\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Business subscriptions",
+          "description": "Put a business on a plan by hand (offline payment, free months, extending a trial). Each call adds a row; the newest is current. Lifts a billing suspension right away.",
+          "item": [
+            {
+              "name": "Subscription history",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/businesses/{{business_id}}/subscriptions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "businesses",
+                    "{{business_id}}",
+                    "subscriptions"
+                  ]
+                },
+                "description": "Newest first, with plan.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "200",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/businesses/{{business_id}}/subscriptions",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "businesses",
+                        "{{business_id}}",
+                        "subscriptions"
+                      ]
+                    },
+                    "description": "Newest first, with plan.",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "[\n  {\n    \"id\": 3,\n    \"business_id\": 1,\n    \"plan_id\": 2,\n    \"status\": \"active\",\n    \"trial_ends_at\": null,\n    \"current_period_start\": \"2027-01-16T10:00:00.000000Z\",\n    \"current_period_end\": \"2027-12-31T23:59:59.000000Z\",\n    \"canceled_at\": null,\n    \"provider\": \"manual\",\n    \"created_at\": \"2027-01-16T10:00:00.000000Z\",\n    \"updated_at\": \"2027-01-16T10:00:00.000000Z\",\n    \"past_due_at\": null,\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    }\n  },\n  {\n    \"id\": 2,\n    \"business_id\": 1,\n    \"plan_id\": 2,\n    \"status\": \"canceled\",\n    \"trial_ends_at\": null,\n    \"current_period_start\": \"2026-12-08T10:00:00.000000Z\",\n    \"current_period_end\": \"2027-01-08T10:00:00.000000Z\",\n    \"canceled_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"provider\": \"paypal\",\n    \"created_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"updated_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"past_due_at\": null,\n    \"plan\": {\n      \"id\": 2,\n      \"slug\": \"pro\",\n      \"name\": \"Pro\",\n      \"price\": \"19.000\",\n      \"currency\": \"USD\",\n      \"interval\": \"month\",\n      \"limits\": {\n        \"branches\": 3,\n        \"staff\": 10,\n        \"items\": 500\n      },\n      \"features\": [\n        \"orders\",\n        \"reservations\",\n        \"coupons\"\n      ],\n      \"is_public\": true,\n      \"is_active\": true\n    }\n  },\n  {\n    \"id\": 1,\n    \"business_id\": 1,\n    \"plan_id\": null,\n    \"status\": \"trialing\",\n    \"trial_ends_at\": \"2026-12-22T10:00:00.000000Z\",\n    \"current_period_start\": \"2026-12-08T10:00:00.000000Z\",\n    \"current_period_end\": null,\n    \"canceled_at\": null,\n    \"provider\": \"manual\",\n    \"created_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"updated_at\": \"2026-12-08T10:00:00.000000Z\",\n    \"past_due_at\": null,\n    \"plan\": null\n  }\n]"
+                }
+              ]
+            },
+            {
+              "name": "Give a plan",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/businesses/{{business_id}}/subscriptions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "businesses",
+                    "{{business_id}}",
+                    "subscriptions"
+                  ]
+                },
+                "description": "- `plan`: plan slug.\n- `status`: `trialing` (needs `trial_ends_at`), `active`, `past_due`, `canceled`.\n- `current_period_end`: when it ends; omit for never (the business is suspended after it + the grace period).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plan\": \"pro\",\n  \"status\": \"active\",\n  \"current_period_end\": \"2027-12-31 23:59:59\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": [
+                {
+                  "name": "201 created",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/admin/businesses/{{business_id}}/subscriptions",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "admin",
+                        "businesses",
+                        "{{business_id}}",
+                        "subscriptions"
+                      ]
+                    },
+                    "description": "- `plan`: plan slug.\n- `status`: `trialing` (needs `trial_ends_at`), `active`, `past_due`, `canceled`.\n- `current_period_end`: when it ends; omit for never (the business is suspended after it + the grace period).",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"plan\": \"pro\",\n  \"status\": \"active\",\n  \"current_period_end\": \"2027-12-31 23:59:59\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{admin_token}}",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"plan_id\": 2,\n  \"status\": \"active\",\n  \"trial_ends_at\": null,\n  \"current_period_start\": \"2027-01-16T10:00:00.000000Z\",\n  \"current_period_end\": \"2027-12-31T23:59:59.000000Z\",\n  \"canceled_at\": null,\n  \"provider\": \"manual\",\n  \"business_id\": 1,\n  \"updated_at\": \"2027-01-16T10:00:00.000000Z\",\n  \"created_at\": \"2027-01-16T10:00:00.000000Z\",\n  \"id\": 3,\n  \"plan\": {\n    \"id\": 2,\n    \"slug\": \"pro\",\n    \"name\": \"Pro\",\n    \"price\": \"19.000\",\n    \"currency\": \"USD\",\n    \"interval\": \"month\",\n    \"limits\": {\n      \"branches\": 3,\n      \"staff\": 10,\n      \"items\": 500\n    },\n    \"features\": [\n      \"orders\",\n      \"reservations\",\n      \"coupons\"\n    ],\n    \"is_public\": true,\n    \"is_active\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Extend a trial",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/admin/businesses/{{business_id}}/subscriptions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "businesses",
+                    "{{business_id}}",
+                    "subscriptions"
+                  ]
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"plan\": \"pro\",\n  \"status\": \"trialing\",\n  \"trial_ends_at\": \"2027-01-31 23:59:59\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Purge response cache",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/purge-cache",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "purge-cache"
+              ]
+            },
+            "description": "Clears every business's cached public pages. **Now admin-only** (was public).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

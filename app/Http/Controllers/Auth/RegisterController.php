@@ -358,7 +358,7 @@ class RegisterController extends Controller
         }
 
         if (!isset($data['email']) || empty($data['email']))
-            $data['email'] = $data['phone'] . '@' . env('APP_DOMAIN');
+            $data['email'] = $data['phone'] . '@' . config('app.domain');
 
         if (isset($data['businessName']) && isset($data['businessType'])) {
             $data['dashboard_access'] = true;

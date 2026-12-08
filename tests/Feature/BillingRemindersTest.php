@@ -180,6 +180,17 @@ class BillingRemindersTest extends TestCase
         $this->assertCount(1, $sent);
     }
 
+    public function test_phone_signups_placeholder_email_gets_an_sms_not_an_email(): void
+    {
+        config(['app.domain' => 'finemenu.test']);
+        $this->owner->forceFill(['email' => '96550001001@finemenu.test', 'phone' => '96550001001'])->save();
+        $this->business->subscriptions()->create(['status' => 'trialing', 'trial_ends_at' => now()->subDay(), 'provider' => 'manual']);
+        $sent = $this->fakeSms();
+        $this->runBilling();
+        Notification::assertNothingSent();
+        $this->assertCount(1, $sent);
+    }
+
     public function test_owners_with_an_email_are_not_texted(): void
     {
         $this->owner->forceFill(['phone' => '96550001001'])->save();
