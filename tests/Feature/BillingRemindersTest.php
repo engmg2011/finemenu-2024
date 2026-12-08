@@ -8,6 +8,7 @@ use App\Models\Business;
 use App\Models\BusinessSubscription;
 use App\Models\User;
 use App\Notifications\BillingReminder;
+use App\Services\SmsService;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -112,11 +113,81 @@ class BillingRemindersTest extends TestCase
         $this->runBilling();
         $this->assertSame([], $this->sentStages(), 'an admin suspension is not billing\'s to announce');
 
-        $this->owner->forceFill(['email' => ''])->save();
+        // No email and no phone: nothing to send, suspended all the same
+        $this->owner->forceFill(['email' => '', 'phone' => null])->save();
         $this->business->forceFill(['status' => BusinessStatus::ACTIVE])->save();
         $this->runBilling();
-        $this->assertSame(BusinessStatus::SUSPENDED, $this->business->fresh()->status, 'suspended all the same');
+        $this->assertSame(BusinessStatus::SUSPENDED, $this->business->fresh()->status);
         Notification::assertNothingSent();
+    }
+
+    private function fakeSms(bool $configured = true, bool $fails = false): \ArrayObject
+    {
+        $sent = new \ArrayObject();
+        $this->app->instance(SmsService::class, new class($sent, $configured, $fails) extends SmsService {
+            public function __construct(private \ArrayObject $sent, private bool $isConfigured, private bool $fails)
+            {
+            }
+
+            public function configured(): bool
+            {
+                return $this->isConfigured;
+            }
+
+            public function sendSMS(string $mobile, string $message)
+            {
+                if ($this->fails) {
+                    throw new \RuntimeException('SMS not sent: ERR');
+                }
+                $this->sent[] = [$mobile, $message];
+                return ['success' => true];
+            }
+        });
+        return $sent;
+    }
+
+    public function test_phone_only_owners_get_an_sms_once(): void
+    {
+        $this->owner->forceFill(['email' => '', 'phone' => '96550001001'])->save();
+        $this->business->subscriptions()->create(['status' => 'trialing', 'trial_ends_at' => now()->subDay(), 'provider' => 'manual']);
+        $sent = $this->fakeSms();
+
+        $this->runBilling();
+        $this->runBilling();
+        Notification::assertNothingSent();
+        $this->assertCount(1, $sent);
+        [$phone, $text] = $sent[0];
+        $this->assertSame('96550001001', $phone);
+        $this->assertSame('The free trial for Sea View has ended. It will be suspended on '
+            . now()->addDays(6)->toFormattedDateString() . ' unless paid. https://dash.test/billing', $text);
+        $this->assertDatabaseHas('billing_reminders', ['business_id' => $this->business->id, 'stage' => 'lapsed',
+            'channel' => 'sms', 'phone' => '96550001001']);
+    }
+
+    public function test_sms_is_retried_when_it_fails_and_skipped_when_not_configured(): void
+    {
+        $this->owner->forceFill(['email' => '', 'phone' => '96550001001'])->save();
+        $this->business->subscriptions()->create(['status' => 'trialing', 'trial_ends_at' => now()->subDay(), 'provider' => 'manual']);
+
+        $this->fakeSms(configured: false);
+        $this->runBilling();
+        $this->fakeSms(fails: true);
+        $this->runBilling();
+        $this->assertDatabaseCount('billing_reminders', 0);
+
+        $sent = $this->fakeSms();
+        $this->runBilling();
+        $this->assertCount(1, $sent);
+    }
+
+    public function test_owners_with_an_email_are_not_texted(): void
+    {
+        $this->owner->forceFill(['phone' => '96550001001'])->save();
+        $this->business->subscriptions()->create(['status' => 'trialing', 'trial_ends_at' => now()->subDay(), 'provider' => 'manual']);
+        $sent = $this->fakeSms();
+        $this->runBilling();
+        $this->assertCount(0, $sent);
+        $this->assertSame([BillingReminders::LAPSED], $this->sentStages());
     }
 
     public function test_every_stage_renders(): void
@@ -126,6 +197,9 @@ class BillingRemindersTest extends TestCase
                 $html = (string) (new BillingReminder($this->business, $stage, $reason, now(), now()->addWeek()))
                     ->toMail($this->owner)->render();
                 $this->assertStringContainsString('Sea View', $html);
+                $sms = (new BillingReminder($this->business, $stage, $reason, now(), now()->addWeek()))->toSms();
+                $this->assertStringContainsString('Sea View', $sms);
+                $this->assertLessThanOrEqual(160, mb_strlen($sms), $sms);
             }
         }
     }

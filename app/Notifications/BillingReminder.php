@@ -62,6 +62,24 @@ class BillingReminder extends Notification
         }
     }
 
+    /** The same reminder as one short SMS (to owners without an email address). */
+    public function toSms(): string
+    {
+        $name = $this->business->name;
+        $what = $this->reason === BillingReminders::REASON_TRIAL ? 'free trial' : 'subscription';
+        $suspends = $this->suspendsAt?->toFormattedDateString();
+        $text = match ($this->stage) {
+            BillingReminders::ENDING => "Your $what for $name ends on {$this->lapsesAt?->toFormattedDateString()}. Choose a plan to keep it running.",
+            BillingReminders::SUSPENDED => "$name has been suspended: its $what is not paid. Nothing was deleted; pay to restore it.",
+            default => ($this->stage === BillingReminders::FINAL ? 'Last reminder: ' : '')
+                . ($this->reason === BillingReminders::REASON_PAYMENT ? "the last payment for $name failed. " : "the $what for $name has ended. ")
+                . "It will be suspended on $suspends unless paid.",
+        };
+        $text = ucfirst($text);
+        $url = $this->billingUrl();
+        return $url ? "$text $url" : $text;
+    }
+
     private function billingUrl(): string
     {
         return (string) config('saas.billing_return_url');

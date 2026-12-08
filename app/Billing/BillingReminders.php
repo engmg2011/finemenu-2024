@@ -7,6 +7,7 @@ use App\Models\Business;
 use App\Models\BusinessSubscription;
 use App\Models\User;
 use App\Notifications\BillingReminder;
+use App\Services\SmsService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\Log;
  *  - final: one day before the suspension;
  *  - suspended: billing suspended the business.
  * Only the latest stage reached is sent (a business found late doesn't get all of them at once).
- * Owners without an email address (phone sign-ups) get nothing.
+ * Sent by email, or by SMS to owners without an email address (phone sign-ups) when an SMS provider
+ * is configured; an owner with neither gets nothing.
  */
 class BillingReminders
 {
@@ -31,7 +33,7 @@ class BillingReminders
     public const REASON_PAYMENT = 'payment_failed';
     public const REASON_ENDED = 'ended';
 
-    public function __construct(private BillingLifecycle $lifecycle)
+    public function __construct(private BillingLifecycle $lifecycle, private SmsService $sms)
     {
     }
 
@@ -46,7 +48,10 @@ class BillingReminders
         }
         $owner = User::find($business->user_id);
         $email = trim((string) $owner?->email);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $email = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
+        $phone = trim((string) $owner?->phone) ?: null;
+        $channel = $email ? 'mail' : ($phone && $this->sms->configured() ? 'sms' : null);
+        if (!$channel) {
             return null;
         }
         $key = $stage . ':' . ($subscription?->id ?? 0) . ':' . $about->timestamp;
@@ -54,15 +59,21 @@ class BillingReminders
             return null;
         }
 
-        $owner->notify(new BillingReminder($business, $stage, $this->reason($subscription),
-            $coverage['lapses_at'], $coverage['suspends_at']));
+        $reminder = new BillingReminder($business, $stage, $this->reason($subscription),
+            $coverage['lapses_at'], $coverage['suspends_at']);
+        if ($channel === 'mail') {
+            $owner->notify($reminder);
+        } else {
+            $this->sms->sendSMS($phone, $reminder->toSms()); // throws when not sent: retried next run
+        }
         try {
             DB::table('billing_reminders')->insert(['business_id' => $business->id, 'stage' => $stage,
-                'key' => $key, 'email' => $email, 'sent_at' => now()]);
+                'key' => $key, 'channel' => $channel, 'email' => $email,
+                'phone' => $channel === 'sms' ? $phone : null, 'sent_at' => now()]);
         } catch (UniqueConstraintViolationException) {
             // a concurrent run sent it too
         }
-        Log::info('Billing reminder sent', ['business' => $business->id, 'stage' => $stage]);
+        Log::info('Billing reminder sent', ['business' => $business->id, 'stage' => $stage, 'channel' => $channel]);
         return $stage;
     }
 

@@ -122,7 +122,7 @@ class RegisterController extends Controller
             try {
                 $msg = $sms->sendSMS(
                     $data['phone'],
-                    'Your OTP is ' . $otp
+                    'Your OTP code is ' . $otp . '. Do not share it.'
                 );
                 \Log::info($msg);
                 return true;
