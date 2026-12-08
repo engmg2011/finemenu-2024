@@ -11,6 +11,9 @@ return [
     // out; then saas:enforce-billing (daily) suspends it until it pays
     'grace_days' => (int) env('SAAS_GRACE_DAYS', 7),
 
+    // Days before a trial (or a cancelled / manual period) ends that the owner is emailed a reminder
+    'reminder_days' => (int) env('SAAS_REMINDER_DAYS', 3),
+
     // Where the owner lands after approving or cancelling a payment (the dashboard's billing page).
     // Gets ?billing=success|canceled appended.
     'billing_return_url' => env('SAAS_BILLING_RETURN_URL', env('APP_URL')),

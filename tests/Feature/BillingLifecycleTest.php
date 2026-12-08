@@ -36,6 +36,7 @@ class BillingLifecycleTest extends TestCase
         parent::setUp();
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         config(['saas.grace_days' => 7]);
+        \Illuminate\Support\Facades\Notification::fake();
         foreach ([RolesConstants::ADMIN, RolesConstants::BUSINESS_OWNER] as $role) {
             Role::findOrCreate($role, 'web');
         }
@@ -90,7 +91,7 @@ class BillingLifecycleTest extends TestCase
         $this->assertTrue(now()->addDays(4)->isSameDay($coverage['suspends_at']));
 
         $this->travel(5)->days();
-        $this->artisan('saas:enforce-billing')->expectsOutput('Suspended 1, reactivated 0.')->assertSuccessful();
+        $this->artisan('saas:enforce-billing')->expectsOutput('Suspended 1, reactivated 0, reminded 1.')->assertSuccessful();
         $business = $this->business->fresh();
         $this->assertSame(BusinessStatus::SUSPENDED, $business->status);
         $this->assertSame(BillingLifecycle::SUSPEND_REASON, $business->status_reason);
@@ -134,7 +135,7 @@ class BillingLifecycleTest extends TestCase
 
         // Cancelled but paid until next week: covered again, so our suspension is lifted
         $sub->forceFill(['status' => 'canceled', 'canceled_at' => now(), 'current_period_end' => now()->addWeek()])->save();
-        $this->artisan('saas:enforce-billing')->expectsOutput('Suspended 0, reactivated 1.');
+        $this->artisan('saas:enforce-billing')->expectsOutput('Suspended 0, reactivated 1, reminded 0.');
         $this->assertSame(BusinessStatus::ACTIVE, $this->statusOf());
 
         $this->travel(15)->days(); // a week of paid time plus 7 grace days, and one more
