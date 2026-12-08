@@ -33,7 +33,10 @@ class SubscriptionInfoController extends Controller
                 'current_period_end' => $subscription->current_period_end,
                 'ends_at' => $subscription->endsAt(),
                 'canceled_at' => $subscription->canceled_at,
+                'past_due_at' => $subscription->past_due_at,
             ] : null,
+            // covered | grace (warn: suspended at suspends_at) | lapsed
+            'coverage' => app(\App\Billing\BillingLifecycle::class)->coverage($subscription),
             // {"branches": {"limit": 3, "used": 1}, ...}; a null limit is unlimited
             'usage' => app(PlanGate::class)->usageReport($business->id),
         ]);

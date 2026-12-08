@@ -12,7 +12,8 @@ use Illuminate\Http\Request;
  * Blocks requests to a business that is not operating (see BusinessStatus), from the
  * middlewares that set the tenant. Platform admins pass.
  *  - public / customer routes: suspended -> 403 business_suspended, closed -> 404;
- *  - staff routes: suspended -> reads allowed, writes 403 business_suspended; closed -> 403 business_closed.
+ *  - staff routes: suspended -> reads and billing (pay / cancel the plan) allowed, other writes 403
+ *    business_suspended; closed -> 403 business_closed.
  */
 final class BusinessStatusGate
 {
@@ -34,10 +35,16 @@ final class BusinessStatusGate
             self::deny('business_closed', 'This business is closed.');
         }
         // suspended
-        if ($staff && $request->isMethodSafe()) {
+        if ($staff && ($request->isMethodSafe() || self::isBillingRoute($request))) {
             return;
         }
         self::deny('business_suspended', 'This business is currently unavailable.');
+    }
+
+    /** The owner of a suspended business can still pay for (or cancel) its plan. */
+    private static function isBillingRoute(Request $request): bool
+    {
+        return $request->is('api/business/*/subscription/*');
     }
 
     private static function deny(string $code, string $message): never

@@ -3,7 +3,7 @@
 namespace App\Billing;
 
 use App\Billing\Gateways\GatewayRegistry;
-use App\Constants\BusinessStatus;
+use App\Models\Business;
 use App\Models\BusinessSubscription;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Log;
  */
 class SubscriptionSync
 {
+    public function __construct(private BillingLifecycle $lifecycle)
+    {
+    }
+
     public function sync(BusinessSubscription $subscription): BusinessSubscription
     {
         $gateway = GatewayRegistry::get($subscription->provider);
@@ -33,16 +37,17 @@ class SubscriptionSync
             if ($remote['status'] === BusinessSubscription::CANCELED && !$subscription->canceled_at) {
                 $subscription->canceled_at = now();
             }
+            if ($remote['status'] === BusinessSubscription::PAST_DUE) {
+                $subscription->past_due_at ??= now();
+            } else {
+                $subscription->past_due_at = null;
+            }
             $subscription->save();
 
             if ($remote['status'] !== BusinessSubscription::ACTIVE || $wasActive) {
                 return [];
             }
-            // Newly paid: a trial becomes active, and an older paid subscription (plan change) ends
-            $business = $subscription->business;
-            if ($business->status === BusinessStatus::TRIAL) {
-                $business->forceFill(['status' => BusinessStatus::ACTIVE, 'status_changed_at' => now()])->save();
-            }
+            // Newly paid: an older paid subscription (plan change) ends
             return BusinessSubscription::withoutTenantScope()
                 ->where('business_id', $subscription->business_id)->where('id', '<', $subscription->id)
                 ->whereNotNull('provider_subscription_id')
@@ -58,6 +63,9 @@ class SubscriptionSync
             }
             $old->forceFill(['status' => BusinessSubscription::CANCELED, 'canceled_at' => now()])->save();
         }
+
+        // A trial that paid becomes active, a business we suspended for not paying is reactivated
+        $this->lifecycle->apply(Business::findOrFail($subscription->business_id));
 
         return $subscription->fresh();
     }

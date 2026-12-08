@@ -15,6 +15,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('telescope:prune --hours=120')->daily();
         // $schedule->command('inspire')->hourly();
         $schedule->command('app:cancel-pending-reservations')->everyMinute();
+        // Suspend businesses whose subscription lapsed past the grace period, reactivate the ones that paid
+        $schedule->command('saas:enforce-billing')->dailyAt('03:00')->withoutOverlapping();
         // Add queue worker (runs for 5 minutes, then stops)
         $schedule->command('queue:work --max-time=300')
             ->everyMinute()

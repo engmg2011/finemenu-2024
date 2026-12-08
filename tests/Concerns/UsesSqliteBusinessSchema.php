@@ -136,7 +136,7 @@ trait UsesSqliteBusinessSchema
                 $t->id(); $t->unsignedBigInteger('business_id'); $t->unsignedBigInteger('plan_id')->nullable();
                 $t->string('status', 20); $t->timestamp('trial_ends_at')->nullable();
                 $t->timestamp('current_period_start')->nullable(); $t->timestamp('current_period_end')->nullable();
-                $t->timestamp('canceled_at')->nullable(); $t->string('provider', 20)->nullable();
+                $t->timestamp('canceled_at')->nullable(); $t->timestamp('past_due_at')->nullable(); $t->string('provider', 20)->nullable();
                 $t->string('provider_subscription_id')->nullable(); $t->timestamps();
             });
         }

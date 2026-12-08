@@ -168,6 +168,38 @@ class PayPalBillingTest extends TestCase
         $this->get('/api/billing/paypal/return?subscription_id=I-NOPE')->assertRedirect('https://dash.test/billing?billing=unknown');
     }
 
+    public function test_a_business_suspended_for_not_paying_can_pay_and_is_reactivated(): void
+    {
+        $this->travel(13)->days(); // trial ended 8 days ago, past the 7 grace days
+        $this->artisan('saas:enforce-billing')->assertSuccessful();
+        $this->assertSame(BusinessStatus::SUSPENDED, $this->business->fresh()->status);
+
+        $this->checkout(); // paying is allowed while suspended
+        $this->remoteStatus = 'ACTIVE';
+        $this->get('/api/billing/paypal/return?subscription_id=I-SUB1')->assertRedirect('https://dash.test/billing?billing=success');
+        $business = $this->business->fresh();
+        $this->assertSame(BusinessStatus::ACTIVE, $business->status);
+        $this->assertNull($business->billing_suspended_at);
+    }
+
+    public function test_failed_payment_starts_the_grace_period_once(): void
+    {
+        $this->checkout();
+        $this->remoteStatus = 'ACTIVE';
+        $this->webhook('BILLING.SUBSCRIPTION.ACTIVATED', ['id' => 'I-SUB1'])->assertOk();
+        $this->remoteStatus = 'SUSPENDED';
+        $this->webhook('BILLING.SUBSCRIPTION.PAYMENT.FAILED', ['id' => 'I-SUB1'])->assertOk();
+        $since = $this->current()->past_due_at;
+        $this->assertNotNull($since);
+        $this->travel(2)->days();
+        $this->webhook('BILLING.SUBSCRIPTION.SUSPENDED', ['id' => 'I-SUB1'])->assertOk();
+        $this->assertTrue($this->current()->past_due_at->equalTo($since), 'a repeated failure does not restart the grace');
+
+        $this->remoteStatus = 'ACTIVE';
+        $this->webhook('BILLING.SUBSCRIPTION.RE-ACTIVATED', ['id' => 'I-SUB1'])->assertOk();
+        $this->assertNull($this->current()->past_due_at);
+    }
+
     public function test_changing_plan_cancels_the_previous_paypal_subscription(): void
     {
         $this->checkout();

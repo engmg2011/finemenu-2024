@@ -32,6 +32,7 @@ class BusinessSubscription extends Model
         'current_period_start' => 'datetime',
         'current_period_end' => 'datetime',
         'canceled_at' => 'datetime',
+        'past_due_at' => 'datetime',
     ];
 
     protected $hidden = ['provider_subscription_id'];

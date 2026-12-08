@@ -73,9 +73,9 @@ class Business extends Model
     use Localizable, Settable, Contactable, Orderable, Mediable, Discountable, Contentable, Configurable;
 
     // Status is changed only by platform admins (BusinessStatusController), never by mass assignment
-    protected $guarded = ['id', 'status', 'status_reason', 'status_changed_at'];
+    protected $guarded = ['id', 'status', 'status_reason', 'status_changed_at', 'billing_suspended_at'];
     protected $table = "business";
-    protected $casts = ['app_hidden' => 'boolean', 'status_changed_at' => 'datetime'];
+    protected $casts = ['app_hidden' => 'boolean', 'status_changed_at' => 'datetime', 'billing_suspended_at' => 'datetime'];
     // Loaded by getConfig(); holds secrets, so never part of a business response
     protected $hidden = ['configurations', 'status_reason'];
 

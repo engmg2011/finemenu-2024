@@ -30,6 +30,7 @@ class BusinessStatusController extends Controller
             'status' => $data['status'],
             'status_reason' => $data['reason'] ?? null,
             'status_changed_at' => now(),
+            'billing_suspended_at' => null, // set by an admin: billing won't lift or replace it
         ])->save();
 
         // Cached public pages (menus, branch pages) must not keep serving a blocked business
@@ -45,6 +46,7 @@ class BusinessStatusController extends Controller
             'status' => $business->status,
             'reason' => $business->status_reason,
             'changed_at' => $business->status_changed_at,
+            'by_billing' => $business->billing_suspended_at !== null,
         ];
     }
 }

@@ -40,6 +40,7 @@ class BusinessSubscriptionController extends Controller
             'canceled_at' => $data['status'] === BusinessSubscription::CANCELED ? now() : null,
             'provider' => BusinessSubscription::PROVIDER_MANUAL,
         ]);
+        app(\App\Billing\BillingLifecycle::class)->apply($business); // e.g. lift a billing suspension
         return response()->json($subscription->load('plan'), 201);
     }
 }
