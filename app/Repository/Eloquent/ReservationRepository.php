@@ -283,6 +283,9 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
                 'branch_id' => request()->route('branchId'),
             ];
         \Log::debug("reservation data", $reservationData);
+        if (isset($reservation['civil_id']) && is_string($reservation['civil_id']) && trim($reservation['civil_id']) !== '') {
+            $reservationData['data']['reserved_for']['civil_id'] = $reservation['civil_id'];
+        }
         $reservationData['data']['follower'] = isset($reservation['follower_id']) ? User::find($reservation['follower_id']) : null;
         if (isset($reservationData['id']) && $reservationData['id'])
             $this->update($reservationData['id'], $reservationData);
