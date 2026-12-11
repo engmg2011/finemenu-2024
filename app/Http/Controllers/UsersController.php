@@ -171,6 +171,7 @@ class UsersController extends Controller
                 Rule::unique('users', 'phone')->ignore($id),
             ],
             'name' => ['string', 'max:255'],
+            'civil_id' => ['nullable', 'string', 'max:2048'],
             'password' => ['sometimes', 'string', 'confirmed', 'min:8'],
         ]);
 
