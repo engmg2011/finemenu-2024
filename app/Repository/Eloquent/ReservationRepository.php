@@ -172,6 +172,7 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         $data['reserved_for_id'] = request()->get('reserved_for_id') ?? auth('sanctum')->user()->id;
 
         $model = $this->model->create($this->process($data));
+        $this->fillUserCivilId($model->reserved_for_id, $data);
         $this->setModelRelations($model, $data);
 
         if (!$model->data)
@@ -226,6 +227,7 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         $model = tap($reservation)
             ->update($this->process($data));
 
+        $this->fillUserCivilId($model->reserved_for_id, $data);
         $this->setModelRelations($model, $data);
 
         $this->setReservationCashedData($model->id);
@@ -238,11 +240,28 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         return $this->get($model->id);
     }
 
+    /**
+     * If the reservation payload carries a civil id and the user has none yet, store it on the user.
+     */
+    private function fillUserCivilId($userId, array $data): void
+    {
+        $civilId = $data['civil_id'] ?? $data['data']['reserved_for']['civil_id'] ?? null;
+        if (!$userId || !is_string($civilId) || trim($civilId) === '')
+            return;
+
+        User::where('id', $userId)
+            ->where(fn($q) => $q->whereNull('civil_id')->orWhere('civil_id', ''))
+            ->update(['civil_id' => $civilId]);
+    }
+
     public function orderLineToReservationData($olData)
     {
         $resData = [];
         $resData['reservable'] = $olData['item'] ?? [];
         $resData['reserved_for'] = $olData['user'] ?? [];
+        if (isset($olData['civil_id']) && is_string($olData['civil_id'])) {
+            $resData['reserved_for']['civil_id'] = $olData['civil_id'];
+        }
         $resData['reserved_by'] = $olData['user'] ?? [];
         $resData['follower'] = $olData['follower'] ?? [];
         $resData += array_only($olData, ['addons', 'invoices', 'discounts', 'subtotal_price', 'total_price']);
@@ -320,6 +339,8 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
 
         $reservedForData = json_decode(json_encode($reservation->reservedFor), true);
         $reservedForData['business_control'] = null;
+        // Civil ID link attached by the user to this reservation (string, nullable).
+        $reservedForData['civil_id'] = $reservation->data['reserved_for']['civil_id'] ?? null;
 
         $reservedByData = json_decode(json_encode($reservation->reservedBy), true);
         $reservedByData['business_control'] = null;
