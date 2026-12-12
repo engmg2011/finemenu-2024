@@ -386,7 +386,7 @@ class RegisterController extends Controller
         $user['device'] = $device;
 
         // TODO:: Notify user on his accounts
-        return response()->json($user->toArray() + ['token' => $token->plainTextToken]);
+        return response()->json($user->toArray() + ['token' => $token->plainTextToken, 'is_admin' => false]);
     }
 
 }

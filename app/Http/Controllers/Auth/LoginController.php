@@ -92,6 +92,8 @@ class LoginController extends Controller
         $token = $user->createToken('Login Token');
         $device = $this->userRepository->userDevice($request, $user, $token);
         $user['token'] = $token->plainTextToken;
+        // For the UI only (show the admin panel); admin routes check the role themselves
+        $user['is_admin'] = \App\Services\BusinessAccess::isAdmin($user);
         $user['device'] = $device;
         return response()->json($user);
     }

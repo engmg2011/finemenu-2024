@@ -223,6 +223,7 @@ class UsersController extends Controller
 
 
         $user['token'] = $user->createToken('authToken')->plainTextToken;
+        $user['is_admin'] = BusinessAccess::isAdmin($user); // UI only; admin routes check the role
         return response()->json($user);
     }
 
