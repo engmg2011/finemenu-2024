@@ -1855,8 +1855,84 @@
     },
     {
       "name": "7. Platform admin",
-      "description": "Admin panel only: every route needs a token of a user with the platform **admin** role (`{{admin_token}}`); others get 403. Grant the role with `php artisan app:grant-platform-admin`.",
+      "description": "Admin panel only: every route needs a token of a user with the platform **admin** role (`{{admin_token}}`); others get 403. Grant the role on the server with `php artisan app:grant-platform-admin user@example.com`.\n\n**Knowing whether the user is an admin:** the login response, `GET /user` and `GET /users/info` include `is_admin: true|false`. Use it only to show or hide the admin panel. The server checks the role on every admin route.",
       "item": [
+        {
+          "name": "Current user (is_admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/user",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "user"
+              ]
+            },
+            "description": "The logged-in user, with `is_admin`. Same flag on `POST /auth/login` and `GET /users/info`. (This route used to return 500.)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 admin",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/user",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "user"
+                  ]
+                },
+                "description": "The logged-in user, with `is_admin`. Same flag on `POST /auth/login` and `GET /users/info`. (This route used to return 500.)",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": 7,\n  \"name\": \"Admin\",\n  \"email\": \"admin@finemenu.net\",\n  \"business_id\": null,\n  \"dashboard_access\": false,\n  \"is_employee\": false,\n  \"profile_photo_url\": \"https://ui-avatars.com/api/?name=A&color=7F9CF5&background=EBF4FF\",\n  \"business_control\": null,\n  \"is_admin\": true\n}"
+            }
+          ]
+        },
         {
           "name": "Plans",
           "description": "Plans are never deleted: set `is_active: false`. `provider_ids.paypal` is the PayPal billing plan id (P-...), created in PayPal.",

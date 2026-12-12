@@ -267,7 +267,19 @@ Suspended and closed businesses are no longer in the public business list
 
 ## 8. Platform admin panel
 
-All routes need the platform **admin** role (`php artisan app:grant-platform-admin`). Others get 403.
+All routes need the platform **admin** role. Others get 403. The role is granted on the server only:
+`php artisan app:grant-platform-admin user@example.com` (add `--revoke` to remove it). There is no API for it.
+
+**Is the logged-in user an admin?** Read `is_admin` (`true` / `false`). It is in the response of:
+
+* `POST /auth/login`
+* `GET /user`
+* `GET /users/info`
+* `POST /auth/register` (always `false`)
+
+Use it to show or hide the admin panel. It is a UI hint only: every admin route checks the role on
+the server. A user who is made admin while logged in sees `is_admin: true` on the next
+`GET /user`, with no need to log in again.
 
 | Method & path | Purpose |
 |---|---|
@@ -327,6 +339,7 @@ Business status:
 | Orders, invoices, reservations | Showing one needs branch read permission and must belong to the URL's branch. The customer "my order / invoice / reservation" routes return 404 instead of 500 |
 | Invoices | Can't be moved to another business or branch. References are 16 random characters |
 | Contacts | Users only see and change their own |
+| Pages (`/business/{id}/branches/{branchId}/pages/{pageId}`) | A page is only reachable through its own business and branch (others → 404). Updating no longer changes its business, branch or author |
 | Media, settings, locales, coupon codes, landing-page widgets | Only reachable through a parent record of your business |
 | Public branch menu (`/webapp/branches/{slug}`) | Still cached for 24h. The cache is now per business and cleared when the menu or status changes |
 
@@ -335,6 +348,7 @@ Business status:
 | Area | Fix |
 |---|---|
 | `GET /features/categories/{id}/settings` | Used to always return 400. Now works |
+| `GET /user` | Always returned 500. Now returns the logged-in user, with `is_admin` |
 | OTP by SMS (Twilio) | The text used to read "Your OTP code is Your OTP is 123456". It now reads "Your OTP code is 123456. Do not share it." |
 | OTP by SMS (kwtSMS) | A refused SMS is now reported as a failed send instead of a success |
 
