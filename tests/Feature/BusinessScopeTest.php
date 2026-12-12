@@ -72,12 +72,19 @@ class BusinessScopeTest extends TestCase
         $this->assertSame($this->ownerB->id, (int) $fresh->user_id);
     }
 
-    public function test_business_update_needs_permission_and_never_changes_owner(): void
+    public function test_business_update_is_admin_only_and_never_changes_owner(): void
     {
         $this->actingAs_($this->driverA);
         $this->postJson("/api/business/{$this->bizA->id}", ['name' => 'By driver'])->assertForbidden();
 
+        // Not even the business's own staff with the update permission, nor its owner
         $this->grant($this->driverA, "branch.{$this->branchA->id}.business.update");
+        $this->postJson("/api/business/{$this->bizA->id}", ['name' => 'By driver'])->assertForbidden();
+        $this->actingAs_($this->ownerA);
+        $this->postJson("/api/business/{$this->bizA->id}", ['name' => 'By owner'])->assertForbidden();
+
+        $admin = $this->makeUser('admin-update@test.dev', null, RolesConstants::ADMIN);
+        $this->actingAs_($admin);
         $this->postJson("/api/business/{$this->bizA->id}", ['name' => 'Renamed', 'user_id' => $this->driverA->id])
             ->assertOk();
         $fresh = $this->bizA->fresh();
