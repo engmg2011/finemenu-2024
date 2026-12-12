@@ -13,8 +13,10 @@ use App\Http\Middleware\SetRequestModel;
 
 
 //Auth::routes();
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+// (the bare `Request` here used to resolve to the facade, so this route always returned 500)
+Route::middleware('auth:sanctum')->get('/user', function (\Illuminate\Http\Request $request) {
+    // is_admin is for the UI only (show the admin panel); admin routes check the role themselves
+    return $request->user()->toArray() + ['is_admin' => \App\Services\BusinessAccess::isAdmin($request->user())];
 });
 
 Route::group(['prefix' => 'users', 'middleware' => 'auth:sanctum'], function () {

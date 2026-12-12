@@ -81,6 +81,7 @@ class RouteIsolationTest extends TestCase
         'services' => 'service', 'diet-plans' => 'dietPlan', 'diet-plan-subscriptions' => 'dietSubscription',
         'subscriptions' => 'subscription', 'key' => 'landingPageKey', 'addons' => 'addon',
         'packages' => 'package', // platform catalog (admin-only)
+        'pages' => 'page',
     ];
 
     private array $a = [];
@@ -156,6 +157,8 @@ class RouteIsolationTest extends TestCase
         $dietSubscription = DietPlanSubscription::create(['diet_plan_id' => $dietPlan->id, 'user_id' => $customer->id,
             'business_id' => $business->id, 'selected_meals' => '[]']);
         $subscription = Subscription::create(['user_id' => $owner->id, 'status' => "s-$marker"]);
+        $page = \App\Models\Page::create(['slug' => "page-$tag", 'user_id' => $owner->id, 'business_id' => $business->id,
+            'branch_id' => $branch->id, 'sort' => 1]);
 
         $polymorphic = [];
         foreach ([$business, $branch, $menu, $category, $item] as $owned) {
@@ -184,7 +187,7 @@ class RouteIsolationTest extends TestCase
             'eventable_id' => $item->id, 'user_id' => $owner->id]);
         $content = Content::create(['user_id' => $owner->id, 'contentable_type' => Item::class, 'contentable_id' => $item->id]);
         $service = Service::create(['serviceable_type' => Item::class, 'serviceable_id' => $item->id, 'user_id' => $owner->id]);
-        foreach ([$price, $service, $event, $content, $dietPlan] as $owned) {
+        foreach ([$price, $service, $event, $content, $dietPlan, $page] as $owned) {
             $polymorphic[] = Locales::create(['name' => "name $marker", 'locale' => 'en',
                 'localizable_type' => get_class($owned), 'localizable_id' => $owned->id]);
         }
@@ -192,7 +195,7 @@ class RouteIsolationTest extends TestCase
         return compact('owner', 'business', 'employee', 'customer', 'menu', 'branch', 'category', 'item', 'area', 'seat',
                 'holiday', 'coupon', 'landingPage', 'widget', 'order', 'orderLine', 'reservation', 'invoice', 'dietPlan',
                 'dietSubscription', 'subscription', 'setting', 'media', 'price', 'discount', 'addon', 'contact', 'device',
-                'event', 'content', 'service') + ['locale' => $polymorphic[0], 'landingPageKey' => $landingPage->key];
+                'event', 'content', 'service', 'page') + ['locale' => $polymorphic[0], 'landingPageKey' => $landingPage->key];
     }
 
     /** Every row that belongs to business B, as JSON per table. */
@@ -216,7 +219,7 @@ class RouteIsolationTest extends TestCase
         };
         $tables = [];
         foreach (['branches', 'menus', 'categories', 'items', 'areas', 'seats', 'holidays', 'coupons', 'landing_pages',
-                     'orders', 'reservations', 'invoices', 'diet_plans', 'diet_plan_subscriptions'] as $table) {
+                     'orders', 'reservations', 'invoices', 'diet_plans', 'diet_plan_subscriptions', 'pages'] as $table) {
             $tables[$table] = DB::table($table)->where('business_id', $bid);
         }
         $tables['business'] = DB::table('business')->where('id', $bid);

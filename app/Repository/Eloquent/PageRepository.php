@@ -68,23 +68,33 @@ class PageRepository extends BaseRepository implements PageRepositoryInterface
         return $this->model->with(PageRepository::$modelRelations)->find($entity->id);
     }
 
+    /** The page of this branch; 404 for a missing page or one of another branch or business. */
+    private function findInBranch($businessId, $branchId, $id): Page
+    {
+        return $this->model->newQuery()->where('business_id', $businessId)->where('branch_id', $branchId)
+            ->findOrFail($id);
+    }
+
     public function updateModel($businessId, $branchId, $id, array $data): Model
     {
-        $model = tap($this->model->find($id))
-            ->update($this->process($businessId,$branchId, $data));
+        $model = $this->findInBranch($businessId, $branchId, $id);
+        // A page stays in its business and branch, and keeps its author
+        $model->update(array_only($data, ['slug', 'sort']));
         $this->relations($model, $data);
         return $this->model->with(PageRepository::$modelRelations)->find($model->id);
     }
 
     public function get($businessId, $branchId, int $id)
     {
-        return $this->model->with(PageRepository::$modelRelations)->find($id);
+        return $this->model->with(PageRepository::$modelRelations)->where('business_id', $businessId)
+            ->where('branch_id', $branchId)->findOrFail($id);
     }
 
     public function destroy($businessId, $branchId, $id): ?bool
     {
-        $this->model->where(['business_id' => $businessId])->find($id)->locales->map(fn($locale) => $locale->delete());
-        return $this->delete($id);
+        $page = $this->findInBranch($businessId, $branchId, $id);
+        $page->locales->each(fn($locale) => $locale->delete());
+        return $page->delete();
     }
 
 }

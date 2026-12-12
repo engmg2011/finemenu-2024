@@ -140,6 +140,13 @@ trait UsesSqliteBusinessSchema
                 $t->string('provider_subscription_id')->nullable(); $t->timestamps();
             });
         }
+        if (!Schema::hasTable('pages')) {
+            Schema::create('pages', function (Blueprint $t) {
+                $t->id(); $t->string('slug')->nullable(); $t->unsignedBigInteger('user_id')->nullable();
+                $t->integer('sort')->nullable(); $t->unsignedBigInteger('business_id')->nullable();
+                $t->unsignedBigInteger('branch_id')->nullable(); $t->timestamps();
+            });
+        }
         if (!Schema::hasTable('landing_page_widgets')) {
             Schema::create('landing_page_widgets', function (Blueprint $t) {
                 $t->id(); $t->unsignedBigInteger('landing_page_id')->nullable(); $t->timestamps();
