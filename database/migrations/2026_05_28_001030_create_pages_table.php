@@ -24,6 +24,10 @@ return new class extends Migration
             $table->foreign("branch_id")->references("id")->on('branches')->onDelete("SET NULL");
         });
 
+        // MySQL trigger syntax; the SQLite test database has no equivalent and doesn't need it
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
         DB::unprepared('
             CREATE TRIGGER before_insert_pages
             BEFORE INSERT ON pages
