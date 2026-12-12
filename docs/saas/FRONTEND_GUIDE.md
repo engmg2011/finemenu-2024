@@ -290,6 +290,11 @@ the server. A user who is made admin while logged in sees `is_admin: true` on th
 | `POST /admin/businesses/{id}/status` | `{status: trial\|active\|suspended\|closed, reason}` |
 | `GET /admin/businesses/{id}/subscriptions` | Subscription history, newest first |
 | `POST /admin/businesses/{id}/subscriptions` | Give a plan by hand: `{plan, status, trial_ends_at?, current_period_end?}` |
+| `GET /business` | **Every** business, newest first, paginated (`?per-page=` up to 100). Filters: `?status=`, `?type=`, `?search=` (name or slug) |
+| `GET /business/{id}` | One business |
+| `POST /business` | Create a business |
+| `POST /business/{id}` | Update a business (its owner `user_id` can't be changed) |
+| `POST /business/{id}/delete` | Delete a business |
 | `GET /purge-cache` | Clear all cached public pages |
 
 Plan fields:
@@ -321,6 +326,12 @@ Business status:
 
 **Now admin-only** (were open to owners or to everyone):
 
+* `GET /business`, `GET /business/{id}`, `POST /business`, `POST /business/{id}`, `POST /business/{id}/delete`
+  and `GET /business/{id}/delete`. Owners and staff get **403**: they can no longer list, create, show,
+  edit or delete businesses through these routes. Their own business still comes with login and
+  `GET /users/info`, and all `/business/{id}/...` dashboard routes (menus, branches, items, ...) work
+  as before. Customer apps keep using the public `GET /webapp/business`.
+  Before, `GET /business` listed the caller's own businesses; for admins it now lists all of them.
 * `/packages/*` and `/subscriptions/*` (old platform packages, unrelated to the new plans)
 * `/settings` (generic)
 * `/send`, `/sendOS`
@@ -331,7 +342,6 @@ Business status:
 | Area | Change |
 |---|---|
 | Records of another business | **404** everywhere (by id, in lists, on update and delete) |
-| Business update | Needs Business → Update. Can't change the owner (`user_id`) |
 | User update | Users edit their own name, email, phone, currency and password. Managers can also set `is_employee`. `business_id`, `dashboard_access`, verification dates and `registration_source` are ignored in the request. Only the owner edits the owner's or an admin's account. Users of another business → 404 |
 | QR login (`GET /business/{id}/branches/{branchId}/login-qr`) | QR sessions expire after **15 minutes** and are tied to the branch. Rate-limited to **20/minute**. Generating a QR (`GET /business/{id}/branches/{branchId}/create-login-qr`) needs Users → Create |
 | QR sub-users | Get per-type branch permissions instead of a branch wildcard |

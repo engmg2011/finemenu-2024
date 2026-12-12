@@ -2284,6 +2284,181 @@
           ]
         },
         {
+          "name": "Businesses",
+          "description": "Admin-only since this release (owners and staff get 403). Customer apps use the public `GET /webapp/business`.",
+          "item": [
+            {
+              "name": "List all businesses",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business?status=active&type=chalet&search=sea&per-page=15",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "trial | active | suspended | closed"
+                    },
+                    {
+                      "key": "type",
+                      "value": "chalet"
+                    },
+                    {
+                      "key": "search",
+                      "value": "sea"
+                    },
+                    {
+                      "key": "per-page",
+                      "value": "15",
+                      "description": "max 100"
+                    }
+                  ]
+                },
+                "description": "Every business, newest first, paginated. Filters: `status`, `type`, `search` (name or slug).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Show business",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update business",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}"
+                  ]
+                },
+                "description": "Send the fields to change. The owner (`user_id`) and status fields are never changed here (use Business status).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sea View Chalets\",\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Sea View Chalets\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete business",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/business/{{business_id}}/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "business",
+                    "{{business_id}}",
+                    "delete"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
           "name": "Business status",
           "description": "Suspend, close or reactivate a business. `by_billing: true` means billing suspended it and will lift it when paid; an admin change takes it over (billing never lifts it).",
           "item": [

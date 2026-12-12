@@ -88,11 +88,15 @@ class BusinessRepository extends BaseRepository implements BusinessRepositoryInt
     /**
      * @return mixed
      */
+    /** Every business, for the platform admin panel (the route is admin-only); ?status=, ?type=, ?search= */
     public function list()
     {
         return Business::with(BusinessRepository::$modelRelations)
-            ->where('user_id', auth('sanctum')->id())
-            ->orderByDesc('id')->paginate(request('per-page', 15));
+            ->when(request('status'), fn($q, $status) => $q->where('status', $status))
+            ->when(request('type'), fn($q, $type) => $q->where('type', $type))
+            ->when(request('search'), fn($q, $search) => $q->where(fn($w) => $w
+                ->where('name', 'like', '%' . $search . '%')->orWhere('slug', 'like', '%' . $search . '%')))
+            ->orderByDesc('id')->paginate(min((int) request('per-page', 15), 100));
     }
 
     /**

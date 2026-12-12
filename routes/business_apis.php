@@ -38,11 +38,15 @@ Route::group(['middleware' => ['throttle:1000,1',
 ], function () {
 
     Route::group(['prefix' => 'business', 'middleware' => [SetRequestModel::class, SameBusinessMiddleware::class]], function () {
-        Route::get('/', [BusinessController::class, 'index']);
-        Route::get('/{id}', [BusinessController::class, 'show']);
-        Route::post('/', [BusinessController::class, 'create']);
-        Route::post('/{id}', [BusinessController::class, 'update']);
-        Route::post('/{id}/delete', [BusinessController::class, 'destroy']);
+        // Listing, creating, showing, updating and deleting businesses: platform admins only.
+        // (Customer apps list businesses through the public GET webapp/business.)
+        Route::group(['middleware' => 'role:' . RolesConstants::ADMIN], function () {
+            Route::get('/', [BusinessController::class, 'index']);
+            Route::get('/{id}', [BusinessController::class, 'show']);
+            Route::post('/', [BusinessController::class, 'create']);
+            Route::post('/{id}', [BusinessController::class, 'update']);
+            Route::post('/{id}/delete', [BusinessController::class, 'destroy']);
+        });
 
         Route::group(["prefix" => "/{modelId}/settings"], function () {
             Route::get('/', [SettingsController::class, 'listSettings']);
@@ -240,7 +244,7 @@ Route::group(['middleware' => ['throttle:1000,1',
                 Route::post('/', [ConfigurationsController::class, 'setBusinessConfig']);
             });
 
-            Route::get('delete', [BusinessController::class, 'destroy']);
+            Route::get('delete', [BusinessController::class, 'destroy'])->middleware('role:' . RolesConstants::ADMIN);
 
             Route::group(['prefix' => 'statistics'], function () {
                 Route::get('/basic', [StatisticsController::class, 'getBasicStatistics']);
