@@ -197,6 +197,24 @@ class UserAccessTest extends TestCase
         $this->assertNull($fresh->email_verified_at);
     }
 
+    public function test_civil_id_is_editable_by_the_user_and_their_managers(): void
+    {
+        $this->updateUser($this->driverA, $this->bizA->id, $this->driverA, ['civil_id' => '290010112345'])->assertOk();
+        $this->assertSame('290010112345', $this->driverA->fresh()->civil_id);
+
+        $this->updateUser($this->ownerA, $this->bizA->id, $this->employeeA, ['civil_id' => '285123456789'])->assertOk();
+        $this->assertSame('285123456789', $this->employeeA->fresh()->civil_id);
+
+        // null clears it; a non-string is rejected
+        $this->updateUser($this->driverA, $this->bizA->id, $this->driverA, ['civil_id' => null])->assertOk();
+        $this->assertNull($this->driverA->fresh()->civil_id);
+        $this->updateUser($this->driverA, $this->bizA->id, $this->driverA, ['civil_id' => ['x']])->assertStatus(400);
+
+        // Not for a user of another business
+        $this->updateUser($this->ownerB, $this->bizB->id, $this->employeeA, ['civil_id' => 'stolen'])->assertNotFound();
+        $this->assertSame('285123456789', $this->employeeA->fresh()->civil_id);
+    }
+
     public function test_show_user_of_other_business_is_404(): void
     {
         Sanctum::actingAs($this->ownerA, [], 'sanctum');

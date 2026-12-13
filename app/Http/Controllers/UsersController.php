@@ -105,8 +105,8 @@ class UsersController extends Controller
      * created_by_user_id are never taken from the request: changing business_id would move
      * the account into another business, and the verified flags would skip verification.
      */
-    private const SELF_EDITABLE = ['name', 'email', 'phone', 'currency', 'password'];
-    private const MANAGER_EDITABLE = ['name', 'email', 'phone', 'currency', 'password', 'is_employee'];
+    private const SELF_EDITABLE = ['name', 'email', 'phone', 'currency', 'password', 'civil_id'];
+    private const MANAGER_EDITABLE = ['name', 'email', 'phone', 'currency', 'password', 'civil_id', 'is_employee'];
 
     /**
      * Who may update $target, and which fields. Aborts when not allowed.
