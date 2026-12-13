@@ -288,9 +288,11 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
             $reservationData['data']['reserved_for']['civil_id'] = $reservation['civil_id'];
         }
         $reservationData['data']['follower'] = isset($reservation['follower_id']) ? User::find($reservation['follower_id']) : null;
-        if (isset($reservationData['id']) && $reservationData['id'])
+        if (isset($reservationData['id']) && $reservationData['id']) {
             $this->update($reservationData['id'], $reservationData);
-        else
+            // update() is the plain base update: save a first civil id on the profile here too
+            $this->fillUserCivilId($this->model->find($reservationData['id'])?->reserved_for_id, $reservationData);
+        } else
             $this->create($reservationData);
     }
 
