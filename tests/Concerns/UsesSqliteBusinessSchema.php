@@ -32,7 +32,7 @@ trait UsesSqliteBusinessSchema
             $t->boolean('dashboard_access')->default(false); $t->boolean('is_employee')->default(false);
             $t->string('registration_source')->nullable(); $t->unsignedBigInteger('created_by_user_id')->nullable();
             $t->timestamp('email_verified_at')->nullable(); $t->timestamp('phone_verified_at')->nullable();
-            $t->string('profile_photo_path')->nullable(); $t->timestamp('deleted_at')->nullable();
+            $t->string('profile_photo_path')->nullable(); $t->timestamp('deleted_at')->nullable(); $t->string('civil_id', 2048)->nullable();
             $t->rememberToken(); $t->timestamps();
         });
         Schema::create('business', function (Blueprint $t) {
