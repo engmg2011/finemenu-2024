@@ -101,22 +101,4 @@ class ReservationCivilIdTest extends TestCase
         $this->assertSame(1, Reservation::count());
         $this->assertSame('order.jpg', $this->customer->fresh()->civil_id);
     }
-
-    public function test_order_updating_an_existing_reservation_saves_civil_id(): void
-    {
-        $price = \App\Models\Price::create(['price' => 10, 'priceable_type' => Item::class, 'priceable_id' => $this->item->id,
-            'user_id' => $this->owner->id]);
-        Sanctum::actingAs($this->customer, [], 'sanctum');
-        $url = "/api/webapp/business/{$this->business->id}/branches/{$this->branch->id}/orders";
-        $line = ['item_id' => $this->item->id, 'count' => 1, 'price_id' => $price->id,
-            'reservation' => ['from' => '2027-03-10 14:00:00', 'to' => '2027-03-11 12:00:00']];
-        $this->postJson($url, ['order_lines' => [$line]])->assertOk();
-        $reservation = Reservation::firstOrFail();
-        $this->assertNull($this->customer->fresh()->civil_id);
-
-        $line['reservation'] += ['id' => $reservation->id, 'civil_id' => 'later.jpg'];
-        $r = $this->postJson($url, ["order_lines" => [$line]]);
-        $this->assertSame(200, $r->status(), substr($r->getContent(), 0, 600));
-        $this->assertSame('later.jpg', $this->customer->fresh()->civil_id);
-    }
 }

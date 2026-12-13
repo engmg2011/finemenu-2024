@@ -170,7 +170,7 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         }
 
         $data['reserved_by_id'] = auth('sanctum')->user()->id;
-        $data['reserved_for_id'] = request()->get('reserved_for_id') ?? auth('sanctum')->user()->id;
+        $data['reserved_for_id'] = $data['reserved_for_id'] ?? request()->get('reserved_for_id') ?? auth('sanctum')->user()->id;
 
         $model = $this->model->create($this->process($data));
         $this->fillUserCivilId($model->reserved_for_id, $data);
@@ -270,30 +270,36 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
     }
 
 
+    /** What a customer's order may say about its reservation; everything else is set by the server. */
+    private const ORDER_RESERVATION_FIELDS = ['from', 'to', 'notes', 'unit', 'civil_id', 'seat_id', 'follower_id'];
+
+    /**
+     * The reservation of a new order line. Orders only create reservations (staff edit them through
+     * the reservations API), so a reservation id is refused, and the item, order, owner, status,
+     * business and branch never come from the request.
+     */
     public function set(Item $item, OrderLine $orderLine, array $reservation)
     {
-        $reservationData = $reservation + [
+        if (!empty($reservation['id']))
+            abort(422, "A reservation can't be changed through an order");
+
+        $reservationData = [
                 'reservable_id' => $item->id,
                 'reservable_type' => Item::class,
                 'order_line_id' => $orderLine->id,
                 'order_id' => $orderLine->order_id,
                 'item_id' => $orderLine->item_id,
-                'reservation_for_id' => $orderLine->user_id,
+                'reserved_for_id' => $orderLine->user_id,
                 'data' => $this->orderLineToReservationData($orderLine->data),
                 'business_id' => request()->route('businessId'),
                 'branch_id' => request()->route('branchId'),
-            ];
+            ] + array_only($reservation, self::ORDER_RESERVATION_FIELDS);
         \Log::debug("reservation data", $reservationData);
         if (isset($reservation['civil_id']) && is_string($reservation['civil_id']) && trim($reservation['civil_id']) !== '') {
             $reservationData['data']['reserved_for']['civil_id'] = $reservation['civil_id'];
         }
         $reservationData['data']['follower'] = isset($reservation['follower_id']) ? User::find($reservation['follower_id']) : null;
-        if (isset($reservationData['id']) && $reservationData['id']) {
-            $this->update($reservationData['id'], $reservationData);
-            // update() is the plain base update: save a first civil id on the profile here too
-            $this->fillUserCivilId($this->model->find($reservationData['id'])?->reserved_for_id, $reservationData);
-        } else
-            $this->create($reservationData);
+        $this->create($reservationData);
     }
 
     /**
