@@ -177,7 +177,7 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         $this->setModelRelations($model, $data);
 
         if (!$model->data)
-            $this->setReservationCashedData($model->id);
+            $this->setReservationCashedData($model->id, $data['civil_id'] ?? null);
 
         AuditService::log(AuditServices::Reservations, $model->id, "Created booking " . $model->id, $businessId, $branchId);
 
@@ -231,7 +231,7 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         $this->fillUserCivilId($model->reserved_for_id, $data);
         $this->setModelRelations($model, $data);
 
-        $this->setReservationCashedData($model->id);
+        $this->setReservationCashedData($model->id, $data['civil_id'] ?? null);
 
         event(new UpdateReservation($model->id));
         dispatch(new SendUpdateReservationNotification($model->id));
@@ -253,6 +253,11 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         User::where('id', $userId)
             ->where(fn($q) => $q->whereNull('civil_id')->orWhere('civil_id', ''))
             ->update(['civil_id' => $civilId]);
+    }
+
+    private function nonEmptyString($value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     public function orderLineToReservationData($olData)
@@ -324,7 +329,10 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         return [$subtotal, $credit, $credit - $debit];
     }
 
-    public function setReservationCashedData($reservationId)
+    /**
+     * @param string|null $civilId a civil id sent with this request (dashboard create / update), if any
+     */
+    public function setReservationCashedData($reservationId, $civilId = null)
     {
         /**
          * note: prices & discounts on orders table
@@ -351,8 +359,11 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
 
         $reservedForData = json_decode(json_encode($reservation->reservedFor), true);
         $reservedForData['business_control'] = null;
-        // Civil ID link attached by the user to this reservation (string, nullable).
-        $reservedForData['civil_id'] = $reservation->data['reserved_for']['civil_id'] ?? null;
+        // Civil ID link (string, nullable): the one sent with this request, else the one already on
+        // this reservation, else the one on the customer's profile.
+        $reservedForData['civil_id'] = $this->nonEmptyString($civilId)
+            ?? $this->nonEmptyString($reservation->data['reserved_for']['civil_id'] ?? null)
+            ?? $this->nonEmptyString($reservation->reservedFor?->civil_id);
 
         $reservedByData = json_decode(json_encode($reservation->reservedBy), true);
         $reservedByData['business_control'] = null;
