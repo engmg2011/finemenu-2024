@@ -9,6 +9,7 @@ use App\Jobs\UploadMenuQueue;
 use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class MediaController extends Controller
@@ -81,7 +82,7 @@ class MediaController extends Controller
         $file = $this->request->file('file');
         $file_type = $file->getMimeType();
 
-        $file_name = rand(1000, 10000) . '_' . \Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)).".".$file->clientExtension();
+        $file_name = rand(1000, 10000) . '_' . \Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . "." . $this->uploadExtension($file);
         $savePath = $user_id . '/';
         $fixFileName = str_replace(' ', '_', $file_name);
         $fixFileName = preg_replace('/\s+/', '_', $fixFileName);
@@ -112,6 +113,19 @@ class MediaController extends Controller
             'item' => $item ?? null,
             'media' => $media ?? null
         ]);
+    }
+
+    /**
+     * Extension to store an upload with. Apps may send a wrong or non-standard
+     * Content-Type (e.g. image/jpg), so images are detected from their contents.
+     */
+    private function uploadExtension(UploadedFile $file): string
+    {
+        $detected = $file->extension();
+        if ($detected && str_starts_with((string) $file->getMimeType(), 'image/')) {
+            return $detected;
+        }
+        return $file->clientExtension() ?: ($detected ?: 'bin');
     }
 
     public function itemMediaSort(Request $request, $businessId, $itemId)
