@@ -57,7 +57,7 @@ class AuditFixesTest extends TestCase
 
     public function test_qr_supervisor_gets_explicit_permissions_not_the_branch_wildcard(): void
     {
-        $session = LoginSession::create(['login_session' => bin2hex(random_bytes(16)), 'branch_id' => $this->branchA->id,
+        $session = LoginSession::create(['type' => 'supervisor', 'login_session' => bin2hex(random_bytes(16)), 'branch_id' => $this->branchA->id,
             'valid_until' => now()->toDateString(), 'expires_at' => now()->addMinutes(10)]);
         $response = $this->getJson("/api/business/{$this->bizA->id}/branches/{$this->branchA->id}/login-qr?"
             . http_build_query(['token' => $session->login_session, 'type' => 'supervisor']))->assertOk();

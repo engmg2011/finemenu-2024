@@ -320,9 +320,12 @@ Route::group(['middleware' => ['throttle:1000,1', SetTenantFromRoute::class], 'p
     Route::get('config', [ConfigurationsController::class, 'getBusinessConfig']);
     Route::get('/employees', [UsersController::class, 'employees']);
     Route::group(['prefix' => 'branches/{branchId}'], function () {
-        Route::get('login-qr', [UsersController::class, 'loginByQr'])
-            ->middleware('throttle:20,1')
+        // Own throttle counter (login-qr), so other public requests from the same shop don't use it up
+        Route::get('login-qr', [UsersController::class, 'openLoginQr'])
+            ->middleware('throttle:20,1,login-qr')
             ->name('login.qr');
+        Route::post('login-qr', [UsersController::class, 'loginByQr'])
+            ->middleware('throttle:20,1,login-qr');
         Route::group(['prefix' => 'pages'], function () {
             Route::get('/', [PagesController::class, 'index']);
             Route::get('/filter', [PagesController::class, 'filter']);
