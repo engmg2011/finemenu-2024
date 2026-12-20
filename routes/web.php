@@ -2,6 +2,7 @@
 
 use App\Events\MyEvent;
 use App\Events\NewOrder;
+use App\Http\Controllers\AppLinksController;
 use App\Http\Controllers\InvoicesController;
 use App\Http\Controllers\WebAppController;
 use App\Jobs\ProcessPodcast;
@@ -135,5 +136,9 @@ Route::get('optimize-reservations', function (){
 //       app('App\Repository\Eloquent\ReservationRepository')->setReservationCashedData($reservation->id);
 //   }
 });
+
+// Let the app open login QR links itself (config/login_qr.php)
+Route::get('.well-known/apple-app-site-association', [AppLinksController::class, 'apple']);
+Route::get('.well-known/assetlinks.json', [AppLinksController::class, 'android']);
 
 Route::get('google-map/{id}',  [WebAppController::class, 'googleMapImage'])->name('google-map');;

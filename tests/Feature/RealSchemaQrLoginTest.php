@@ -26,7 +26,7 @@ class RealSchemaQrLoginTest extends TestCase
         $owner = User::create(['name' => 'Owner', 'email' => 'owner@test.dev', 'password' => bcrypt('secret-123')]);
         $business = Business::create(['name' => 'Biz', 'user_id' => $owner->id]);
         $branch = Branch::create(['business_id' => $business->id, 'slug' => 'main']);
-        $session = LoginSession::create(['login_session' => bin2hex(random_bytes(16)), 'branch_id' => $branch->id,
+        $session = LoginSession::create(['type' => 'supervisor', 'login_session' => bin2hex(random_bytes(16)), 'branch_id' => $branch->id,
             'valid_until' => now()->toDateString(), 'expires_at' => now()->addMinutes(10)]);
 
         $response = $this->getJson("/api/business/{$business->id}/branches/{$branch->id}/login-qr?"

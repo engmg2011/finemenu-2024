@@ -76,7 +76,7 @@ class UserAccessTest extends TestCase
     private function loginSession(array $attributes): LoginSession
     {
         return LoginSession::create($attributes + [
-            'login_session' => bin2hex(random_bytes(16)),
+            'type' => 'supervisor', 'login_session' => bin2hex(random_bytes(16)),
             'valid_until' => now()->toDateString(),
         ]);
     }

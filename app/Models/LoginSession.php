@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property string $login_session
+ * @property int|null $branch_id
+ * @property string|null $type
  * @property string $valid_until
+ * @property string|null $expires_at
+ * @property string|null $used_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @method static \Illuminate\Database\Eloquent\Builder|LoginSession newModelQuery()

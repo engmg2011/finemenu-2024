@@ -173,7 +173,8 @@ trait UsesSqliteBusinessSchema
         });
         Schema::create('login_sessions', function (Blueprint $t) {
             $t->id(); $t->string('login_session')->unique(); $t->unsignedBigInteger('branch_id')->nullable();
-            $t->date('valid_until'); $t->dateTime('expires_at')->nullable(); $t->timestamps();
+            $t->date('valid_until'); $t->dateTime('expires_at')->nullable();
+            $t->string('type')->nullable(); $t->dateTime('used_at')->nullable(); $t->timestamps();
         });
         Schema::create('devices', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('token_id')->nullable(); $t->unsignedBigInteger('user_id')->nullable();

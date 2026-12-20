@@ -343,7 +343,7 @@ Business status:
 |---|---|
 | Records of another business | **404** everywhere (by id, in lists, on update and delete) |
 | User update | Users edit their own name, email, phone, currency and password. Managers can also set `is_employee`. `business_id`, `dashboard_access`, verification dates and `registration_source` are ignored in the request. Only the owner edits the owner's or an admin's account. Users of another business → 404 |
-| QR login (`GET /business/{id}/branches/{branchId}/login-qr`) | QR sessions expire after **15 minutes** and are tied to the branch. Rate-limited to **20/minute**. Generating a QR (`GET /business/{id}/branches/{branchId}/create-login-qr`) needs Users → Create |
+| QR login (`POST /business/{id}/branches/{branchId}/login-qr`) | Apps now log in with a **POST**; `GET` only works for old app versions. A QR works **once**, for **15 minutes**, for its own branch and role. Rate-limited to **20/minute**. Generating one needs permission to create users on that branch. See [LOGIN_QR_API.md](../LOGIN_QR_API.md). |
 | QR sub-users | Get per-type branch permissions instead of a branch wildcard |
 | Devices | `/devices` and `/users/{id}/devices` only show the caller's own devices |
 | Orders, invoices, reservations | Showing one needs branch read permission and must belong to the URL's branch. The customer "my order / invoice / reservation" routes return 404 instead of 500 |

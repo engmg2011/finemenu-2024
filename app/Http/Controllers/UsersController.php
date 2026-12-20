@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Constants\UserTypes;
 use App\Enums\RegistrationSource;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Constants\PermissionActions;
@@ -9,6 +10,7 @@ use App\Constants\PermissionServices;
 use App\Http\Resources\DataResource;
 use App\Models\Category;
 use App\Models\User;
+use App\Repository\Eloquent\UserRepository;
 use App\Repository\UserRepositoryInterface;
 use App\Services\BusinessAccess;
 use Illuminate\Http\JsonResponse;
@@ -259,12 +261,38 @@ class UsersController extends Controller
         $businessId = \request()->route('businessId');
         $branchId = \request()->route('branchId');
         BusinessAccess::assertBranchInBusiness($branchId, $businessId);
-        // The QR logs a device in as a supervisor of the branch, so only people who
+        // The QR logs a device in to the branch, so only people who
         // can create users on that branch may generate it.
         if (!BusinessAccess::can(auth('sanctum')->user(), $businessId,
             PermissionServices::Users, PermissionActions::Create, $branchId))
             abort(403, "You don't have permission to create a login QR for this branch");
-        return $this->userRepository->createLoginQr($businessId, $branchId);
+
+        $data = request()->validate(['type' => ['nullable', Rule::in(UserRepository::LOGIN_QR_TYPES)]]);
+        return $this->userRepository->createLoginQr($businessId, $branchId,
+            $data['type'] ?? UserTypes::SUPERVISOR);
+    }
+
+    /**
+     * GET on the URL inside the QR. A phone camera opens it in a browser, which must never log in:
+     * it gets a page saying to use the app. App versions before the POST login still log in here.
+     */
+    public function openLoginQr(Request $request)
+    {
+        // Browsers ask for text/html when opening a link; requests made by an app don't
+        $isPageVisit = $request->isMethod('HEAD')
+            || str_contains((string) $request->header('Accept'), 'text/html');
+
+        if ($isPageVisit)
+            return response()->view('login-qr')->withHeaders([
+                'Cache-Control' => 'no-store',
+                'Vary' => 'Accept',
+                'Referrer-Policy' => 'no-referrer',
+            ]);
+
+        if (!config('login_qr.allow_get_login'))
+            return response()->json(['message' => 'Please update the app to log in'], 405, ['Allow' => 'POST']);
+
+        return $this->loginByQr($request);
     }
 
     public function loginByQr(Request $request)
