@@ -13,6 +13,7 @@ use App\Repository\UserRepositoryInterface;
 use App\Services\QrService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 
@@ -163,19 +164,23 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
     }
 
 
-    public function createLoginQr($businessId, $branchId)
+    /** Roles a device can get by scanning a login QR */
+    const LOGIN_QR_TYPES = [UserTypes::KITCHEN, UserTypes::CASHIER, UserTypes::DRIVER, UserTypes::SUPERVISOR];
+
+    public function createLoginQr($businessId, $branchId, string $type = UserTypes::SUPERVISOR)
     {
-        // Generate a login token (for demonstration, use a random string)
         $token = bin2hex(random_bytes(16));
 
-        LoginSession::create(['login_session' => $token,
-            'valid_until' => Carbon::now()->addMinutes(15)]);
+        LoginSession::create([
+            'login_session' => $token,
+            'branch_id' => $branchId,
+            'type' => $type,
+            'valid_until' => Carbon::now()->toDateString(),
+            'expires_at' => Carbon::now()->addMinutes(config('login_qr.ttl_minutes')),
+        ]);
 
-        // Generate the QR code with the login token
-        $content = route('login.qr', ['token' => $token,
-                'branchId' => $branchId,
-                'type' => UserTypes::SUPERVISOR,
-            ] + compact('businessId'));
+        // `type` is only there for old app versions; the login uses the stored one
+        $content = route('login.qr', compact('token', 'branchId', 'type', 'businessId'));
 
         return (new QrService())->generateBase64QrCode($content);
     }
@@ -232,8 +237,7 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
      */
     public function subUserDevice(Request $request, $subUser, $authToken, $branchSlug): Device
     {
-        $branchId = \request()->route('modelId');
-        $type = $request->input('type');
+        $branchId = \request()->route('branchId');
 
         $deviceName = $request->input('device_name');
         if (!$deviceName)
@@ -243,7 +247,7 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
             'token_id' => $authToken->accessToken->id,
             'user_id' => $subUser->id,
             'branch_id' => $branchId,
-            'type' => $type,
+            'type' => $subUser->type,
             'device_name' => $deviceName,
             'os' => request()->header('User-Agent'),
             'onesignal_token' => request()->input('onesignal_token'),
@@ -287,43 +291,50 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
     {
         $validator = Validator::make($request->all(), [
             'token' => 'required|string',
-            'type' => 'required|string',
             'device_name' => 'nullable|string',
         ]);
 
         if ($validator->fails())
             return response()->json(['message' => 'Invalid QR code'], 401);
 
-        $branchId = \request()->route('branchId');
-        $token = $request->input('token');
-        $type = $request->input('type');
-        $loginSession = LoginSession::where('login_session', $token)
-            ->where('valid_until', '<', Carbon::now())->first();
-        // Validate the token (you can add your own validation logic here)
-        if (!$loginSession)
-            return response()->json(['message' => 'Invalid QR Login code'], 400);
+        // In a transaction, so a login that fails half way doesn't use up the code
+        return DB::transaction(function () use ($request) {
+            $branch = Branch::where('business_id', $request->route('businessId'))
+                ->find($request->route('branchId'));
+            $type = $branch ? $this->useLoginSession($request->input('token'), $branch->id) : null;
+            if (!$type)
+                return response()->json(['message' => 'Invalid QR Login code'], 400);
 
-        // get subUser or create  if no one exists
-        // only one subUser with the same type under every owner
-        if (!in_array($type, [UserTypes::KITCHEN, UserTypes::CASHIER,
-            UserTypes::DRIVER, UserTypes::SUPERVISOR]))
-            return response()->json(['message' => 'Invalid type'], 400);
+            $subUser = $this->getBranchSubUser($branch->id, $type);
+            $authToken = $subUser->createToken('QR Auth Token');
+            $subUser['token'] = $authToken->plainTextToken;
 
-        $subUser = $this->getBranchSubUser($branchId, $type);
-        $authToken = $subUser->createToken('QR Auth Token');
-        $subUser['token'] = $authToken->plainTextToken;
+            $business = Business::with('locales', 'media', 'branches.locales', 'branches.media')->find($branch->business_id);
 
-        $branch = Branch::find($branchId);
-        $branchSlug = $branch->slug;
-        $business = Business::with('locales', 'media', 'branches.locales', 'branches.media')->find($branch->business_id);
+            $device = $this->subUserDevice($request, $subUser, $authToken, $branch->slug);
+            return response()->json(compact('device', 'business') + [
+                    'user' => $subUser,
+                    'branch_slug' => $branch->slug,
+                    'message' => 'Logged in successfully',
+                ]);
+        });
+    }
 
-        $device = $this->subUserDevice($request, $subUser, $authToken, $branchSlug);
-        return response()->json(compact('device', 'business') + [
-                'user' => $subUser,
-                'branch_slug' => $branchSlug,
-                'message' => 'Logged in successfully',
-            ]);
+    /**
+     * Use up a login QR code. Returns the role it gives, or null when the code is unknown,
+     * expired, already used or made for another branch.
+     */
+    private function useLoginSession(string $token, int $branchId): ?string
+    {
+        // One UPDATE, so two devices scanning at the same moment can't both use the code
+        $used = LoginSession::where('login_session', $token)
+            ->where('branch_id', $branchId)
+            ->whereIn('type', self::LOGIN_QR_TYPES)
+            ->where('expires_at', '>', Carbon::now())
+            ->whereNull('used_at')
+            ->update(['used_at' => Carbon::now()]);
 
+        return $used ? LoginSession::where('login_session', $token)->value('type') : null;
     }
 
     /**
