@@ -23,4 +23,6 @@ interface PageRepositoryInterface
 
     public function destroy($businessId, $branchId, $id): ?bool;
 
+    public function updateSort($businessId, $branchId, array $data): bool;
+
 }

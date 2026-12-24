@@ -169,6 +169,7 @@ Route::group(['middleware' => ['throttle:1000,1',
 
                     Route::group(['prefix' => 'pages'], function () {
                         Route::post('/', [PagesController::class, 'createModel']);
+                        Route::post('/sort', [PagesController::class, 'updateSort']);
                         Route::post('/{id}/delete', [PagesController::class, 'destroy']);
                         Route::post('/{id}', [PagesController::class, 'update']);
                     });

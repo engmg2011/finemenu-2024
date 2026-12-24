@@ -29,7 +29,7 @@ class PageRepository extends BaseRepository implements PageRepositoryInterface
         return $this->model::with(['locales'])
             ->where('business_id', $businessId)
             ->where('branch_id', $branchId)
-            ->orderByDesc('id')->paginate(request('per-page', 15));
+            ->orderBy('sort')->orderByDesc('id')->paginate(request('per-page', 15));
     }
 
     public function filter($businessId, $branchId)
@@ -45,7 +45,7 @@ class PageRepository extends BaseRepository implements PageRepositoryInterface
                     });
                 }
             })
-            ->orderByDesc('id')->paginate(request('per-page', 15));
+            ->orderBy('sort')->orderByDesc('id')->paginate(request('per-page', 15));
     }
 
     public function relations($model, $data)
@@ -95,6 +95,18 @@ class PageRepository extends BaseRepository implements PageRepositoryInterface
         $page = $this->findInBranch($businessId, $branchId, $id);
         $page->locales->each(fn($locale) => $locale->delete());
         return $page->delete();
+    }
+
+    public function updateSort($businessId, $branchId, array $data): bool
+    {
+        $sort = 1;
+        foreach ($data['sortedIds'] as $id) {
+            // Pages of another branch or business are left as they are
+            $this->model->newQuery()->where('business_id', $businessId)->where('branch_id', $branchId)
+                ->whereKey($id)->update(['sort' => $sort]);
+            $sort++;
+        }
+        return true;
     }
 
 }

@@ -87,4 +87,19 @@ class PagesController extends Controller
         return response()->json($this->repository->destroy($businessId, $branchId, $id));
     }
 
+    /**
+     * Set the order of the branch's pages from a list of page ids.
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function updateSort(Request $request, $businessId, $branchId)
+    {
+        $request->validate([
+            'sortedIds' => ['required', 'array'],
+            'sortedIds.*' => ['integer'],
+        ]);
+        return response()->json($this->repository->updateSort($businessId, $branchId, $request->all()));
+    }
+
 }
