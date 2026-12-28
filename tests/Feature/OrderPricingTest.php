@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Discount;
 use App\Models\Holiday;
 use App\Models\Item;
+use App\Models\Locales;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -158,7 +159,7 @@ class OrderPricingTest extends TestCase
     public function test_customer_can_not_change_the_order_with(array $fields): void
     {
         $this->postOrder(['order_lines' => [$this->pricedLine()]] + $fields)
-            ->assertOk()->assertJson(['total_price' => 200, 'paid' => false, 'discounts' => []]);
+            ->assertOk()->assertJson(['total_price' => 200, 'paid' => false, 'status' => 'pending', 'discounts' => []]);
         $this->assertSame([0, 1], [Discount::count(), Price::count()]);
     }
 
@@ -169,6 +170,7 @@ class OrderPricingTest extends TestCase
             'addons' => [['addons' => [['amount' => 199, 'type' => 'value']]]],
             'prices' => [['prices' => [['price' => 1]]]],
             'paid' => [['paid' => true]],
+            'status' => [['status' => 'delivered']],
         ];
     }
 
@@ -184,9 +186,12 @@ class OrderPricingTest extends TestCase
 
         $changed = [['id' => $discount->id, 'amount' => 1, 'type' => 'value']];
         $this->postOrder(['order_lines' => [$this->pricedLine($item)], 'discounts' => $changed, 'addons' => $changed,
-            'prices' => [['id' => $price->id, 'price' => 1, 'locales' => [['id' => $locale->id, 'name' => 'Hacked']]]]])
+            'prices' => [['id' => $price->id, 'price' => 1, 'locales' => [['id' => $locale->id, 'name' => 'Hacked']]]],
+            'locales' => [['id' => $locale->id, 'name' => 'Order text', 'locale' => 'en']]])
             ->assertOk();
         $this->assertSame($before, [$price->fresh()->toArray(), $discount->fresh()->toArray(), $locale->fresh()->toArray()]);
+        // The order still gets its own text
+        $this->assertSame(1, Locales::where(['name' => 'Order text', 'localizable_type' => Order::class])->count());
     }
 
     public static function bothCallers(): array
@@ -202,9 +207,9 @@ class OrderPricingTest extends TestCase
         Role::findOrCreate('cashier', 'web');
         $this->user->assignRole('cashier');
 
-        $this->postOrder(['order_lines' => [$this->pricedLine()], 'paid' => true,
+        $this->postOrder(['order_lines' => [$this->pricedLine()], 'paid' => true, 'status' => 'accepted',
             'discounts' => [['amount' => 50, 'type' => 'value']]], '')
-            ->assertOk()->assertJson(['total_price' => 150, 'subtotal_price' => 200, 'paid' => true]);
+            ->assertOk()->assertJson(['total_price' => 150, 'subtotal_price' => 200, 'paid' => true, 'status' => 'accepted']);
     }
 
     public static function staffPermissions(): array

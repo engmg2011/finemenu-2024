@@ -182,7 +182,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         }
         unset($line);
 
-        // A new order has no saved prices or discounts, so an id here would overwrite another record
+        // A new order has no saved prices, discounts or texts, so an id here would overwrite another record
         foreach (['prices', 'discounts', 'addons'] as $field) {
             foreach ($data[$field] ?? [] as $i => $row) {
                 unset($data[$field][$i]['id']);
@@ -190,6 +190,8 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
                     unset($data[$field][$i]['locales'][$j]['id']);
             }
         }
+        foreach ($data['locales'] ?? [] as $i => $locale)
+            unset($data['locales'][$i]['id']);
 
         $this->validateCategoriesInBranch($data['order_lines']);
 
