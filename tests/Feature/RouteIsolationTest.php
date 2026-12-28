@@ -103,7 +103,7 @@ class RouteIsolationTest extends TestCase
         }
         $this->a = $this->makeBusiness('a', 'PUBLICA');
         $this->b = $this->makeBusiness('b', self::MARKER_B);
-        $this->b['package'] = \App\Models\Package::create(['days' => 30, 'type' => 'monthly', 'slug' => 'platform-package']);
+        $this->b['package'] = \App\Models\Package::create(['days' => 30, 'type' => 'business', 'slug' => 'platform-package']);
     }
 
     protected function tearDown(): void
@@ -156,7 +156,8 @@ class RouteIsolationTest extends TestCase
         $dietPlan = DietPlan::create(['business_id' => $business->id, 'user_id' => $owner->id, 'category_id' => $category->id]);
         $dietSubscription = DietPlanSubscription::create(['diet_plan_id' => $dietPlan->id, 'user_id' => $customer->id,
             'business_id' => $business->id, 'selected_meals' => '[]']);
-        $subscription = Subscription::create(['user_id' => $owner->id, 'status' => "s-$marker"]);
+        // No free text column: its translation below carries the marker
+        $subscription = Subscription::create(['user_id' => $owner->id, 'status' => 'pending']);
         $page = \App\Models\Page::create(['slug' => "page-$tag", 'user_id' => $owner->id, 'business_id' => $business->id,
             'branch_id' => $branch->id, 'sort' => 1]);
 
@@ -176,7 +177,7 @@ class RouteIsolationTest extends TestCase
         $price = Price::create(['price' => 5, 'priceable_type' => Item::class, 'priceable_id' => $item->id,
             'user_id' => $owner->id]);
         $discount = Discount::create(['discountable_type' => Item::class, 'discountable_id' => $item->id, 'amount' => 1,
-            'type' => 'fixed', 'user_id' => $owner->id]);
+            'type' => 'value', 'user_id' => $owner->id]);
         $addon = Addon::create(['addonable_type' => Item::class, 'addonable_id' => $item->id, 'price' => 1,
             'user_id' => $owner->id]);
         $contact = Contact::create(['key' => 'phone', 'media' => 'phone', 'value' => "tel $marker",
@@ -187,7 +188,7 @@ class RouteIsolationTest extends TestCase
             'eventable_id' => $item->id, 'user_id' => $owner->id]);
         $content = Content::create(['user_id' => $owner->id, 'contentable_type' => Item::class, 'contentable_id' => $item->id]);
         $service = Service::create(['serviceable_type' => Item::class, 'serviceable_id' => $item->id, 'user_id' => $owner->id]);
-        foreach ([$price, $service, $event, $content, $dietPlan, $page] as $owned) {
+        foreach ([$price, $service, $event, $content, $dietPlan, $page, $subscription] as $owned) {
             $polymorphic[] = Locales::create(['name' => "name $marker", 'locale' => 'en',
                 'localizable_type' => get_class($owned), 'localizable_id' => $owned->id]);
         }
