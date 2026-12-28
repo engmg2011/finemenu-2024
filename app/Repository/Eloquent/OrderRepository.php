@@ -174,6 +174,11 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         if (!isset($data['order_lines']) || !count($data['order_lines']))
             abort(400, "Please add order content");
 
+        // Prices are always set by the server, never taken from the request
+        foreach ($data['order_lines'] as &$line)
+            unset($line['subtotal_price'], $line['total_price']);
+        unset($line);
+
         $this->validateCategoriesInBranch($data['order_lines']);
 
         // checking if exists reservation
