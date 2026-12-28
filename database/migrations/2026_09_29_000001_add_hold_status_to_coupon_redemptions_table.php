@@ -24,8 +24,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('coupon_redemptions', function (Blueprint $table) {
+            // MySQL uses this index for the coupon_code_id foreign key and won't drop it while
+            // the key exists, so the key is removed first and added back after
+            $table->dropForeign(['coupon_code_id']);
             $table->dropIndex(['coupon_code_id', 'status', 'expires_at']);
             $table->dropColumn(['status', 'expires_at']);
+        });
+
+        Schema::table('coupon_redemptions', function (Blueprint $table) {
+            $table->foreign('coupon_code_id')->references('id')->on('coupon_codes')->onDelete('cascade');
         });
     }
 };
