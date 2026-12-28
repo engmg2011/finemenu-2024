@@ -21,7 +21,7 @@ class PriceRepository extends BaseRepository implements PriceRepositoryInterface
 
     public function process(array $data): array
     {
-        return array_only($data, ['user_id', 'price', 'priceable_id', 'priceable_type']);
+        return array_only($data, ['user_id', 'price', 'priceable_id', 'priceable_type', 'day_type']);
     }
 
     public function create(array $data): Model

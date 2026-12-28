@@ -16,6 +16,7 @@ final class BusinessConfigKeys
     public const KEYS = [
         C::TIMEZONE => ['rules' => ['timezone:all'], 'public' => true],
         C::RESERVATIONS_MARGIN => ['rules' => ['integer', 'min:0', 'max:604800'], 'public' => true], // seconds
+        C::HOTEL_WEEKEND_NIGHTS => ['rules' => ['string', 'regex:/^[0-6](\s*,\s*[0-6])*$/'], 'public' => true],
         C::QR_ONESIGNAL_APP_ID => ['rules' => ['string', 'max:64'], 'public' => true],
         C::ORDERS_ONESIGNAL_APP_ID => ['rules' => ['string', 'max:64'], 'public' => true],
         C::QR_ONESIGNAL_REST_API_KEY => ['rules' => ['string', 'max:255'], 'secret' => true],

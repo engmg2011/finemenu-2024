@@ -25,6 +25,7 @@ return [
     'Paid AT' => 'وقت الدفع',
     'Note' => 'ملاحظات',
     'Refundable after checkout' => ' مسترجعة بعد الخروج',
+    'Refund for removed nights' => 'استرداد قيمة الليالي الملغاة',
     'REFERENCE ID' => 'رقم مرجعي',
     'Customer Name' => 'اسم العميل',
     'Customer Email' => 'بريد الكتروني',

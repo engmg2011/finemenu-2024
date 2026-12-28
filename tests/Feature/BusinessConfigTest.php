@@ -134,6 +134,17 @@ class BusinessConfigTest extends TestCase
         $this->assertSame('Asia/Kuwait', $this->business->fresh()->getConfig(C::TIMEZONE));
     }
 
+    public function test_hotel_weekend_nights_are_days_of_the_week(): void
+    {
+        Sanctum::actingAs($this->owner, [], 'sanctum');
+        foreach (['7', 'friday', '4,', '4;5'] as $invalid) {
+            $this->postJson($this->url(), ['configurations' => [['key' => C::HOTEL_WEEKEND_NIGHTS, 'value' => $invalid]]])
+                ->assertStatus(422)->assertJsonValidationErrors('configurations.0.value');
+        }
+        $this->postJson($this->url(), ['configurations' => [['key' => C::HOTEL_WEEKEND_NIGHTS, 'value' => '5, 6']]])->assertOk();
+        $this->assertSame('5, 6', $this->business->fresh()->getConfig(C::HOTEL_WEEKEND_NIGHTS));
+    }
+
     public function test_staff_without_settings_permission_cannot_set(): void
     {
         Sanctum::actingAs($this->cashier, [], 'sanctum');

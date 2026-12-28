@@ -8,6 +8,7 @@ use App\Http\Controllers\CouponsController;
 use App\Http\Controllers\DietPlansController;
 use App\Http\Controllers\AreasController;
 use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\HotelRoomsController;
 use App\Http\Controllers\InvoicesController;
 use App\Http\Controllers\OrdersController;
 use App\Http\Controllers\ReservationsController;
@@ -84,6 +85,10 @@ Route::group(['prefix' => 'webapp',
                     Route::get('/', [AreasController::class, 'index']);
                     Route::get('/{areaId}/seats', [SeatsController::class, 'index']);
                 });
+
+                // Hotel rooms: free rooms and price of a stay
+                Route::get('hotel-rooms/available', [HotelRoomsController::class, 'available']);
+                Route::get('hotel-rooms/{itemId}/quote', [HotelRoomsController::class, 'quote']);
 
                 Route::get('reservables/filter', [ReservationsController::class, 'filterReservables']);
 

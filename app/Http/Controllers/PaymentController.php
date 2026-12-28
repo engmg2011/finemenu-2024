@@ -28,7 +28,7 @@ class PaymentController extends Controller
         $invoice = Invoice::where('reference_id', $referenceNumber)->first();
         $invoiceStatus = $invoice->status;
         $reservation = Reservation::where('id', $invoice->reservation_id)->first();
-        $reservationStatus = $reservation->status;
+        $reservationStatus = $reservation?->status; // orders without a reservation can be paid too
         if ($invoiceStatus !== PaymentConstants::INVOICE_PENDING)
             return false;
         if ($reservationStatus === PaymentConstants::RESERVATION_CANCELED)

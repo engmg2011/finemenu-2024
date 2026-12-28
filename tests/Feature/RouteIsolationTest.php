@@ -82,6 +82,7 @@ class RouteIsolationTest extends TestCase
         'subscriptions' => 'subscription', 'key' => 'landingPageKey', 'addons' => 'addon',
         'packages' => 'package', // platform catalog (admin-only)
         'pages' => 'page',
+        'hotel-rooms' => 'item',
     ];
 
     private array $a = [];

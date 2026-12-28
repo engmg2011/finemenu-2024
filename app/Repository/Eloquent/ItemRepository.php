@@ -10,10 +10,12 @@ use App\Constants\CategoryTypes;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Item;
+use App\Models\Items\Hotel\HotelRoom;
 use App\Repository\DiscountRepositoryInteface;
 use App\Repository\ItemableInterfaces\CarProductRepositoryInterface;
 use App\Repository\ItemableInterfaces\ChaletRepositoryInterface;
 use App\Repository\ItemableInterfaces\Hotel\HotelProductRepositoryInterface;
+use App\Repository\ItemableInterfaces\Hotel\HotelRoomRepositoryInterface;
 use App\Repository\ItemableInterfaces\Hotel\HotelServiceRepositoryInterface;
 use App\Repository\ItemableInterfaces\Influencer\InfluencerProductRepositoryInterface;
 use App\Repository\ItemableInterfaces\Influencer\InfluencerServiceRepositoryInterface;
@@ -52,6 +54,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
                                 private RestaurantProductRepositoryInterface $restaurantProductRepository,
                                 private HotelProductRepositoryInterface      $hotelProductRepository,
                                 private HotelServiceRepositoryInterface      $hotelServiceRepository,
+                                private HotelRoomRepositoryInterface         $hotelRoomRepository,
                                 private ResponseCache                   $responseCache)
     {
         parent::__construct($model);
@@ -157,7 +160,9 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
                     break;
                 case BusinessTypes::HOTEL:
                     $category = Category::find($data['category_id']);
-                    if ($category->type === CategoryTypes::SERVICE)
+                    if (class_basename($category->itemable_type ?? '') === class_basename(HotelRoom::class))
+                        $itemable = $this->hotelRoomRepository->createModel($itemableData);
+                    elseif ($category->type === CategoryTypes::SERVICE)
                         $itemable = $this->hotelServiceRepository->createModel($itemableData);
                     else
                         $itemable = $this->hotelProductRepository->createModel($itemableData);
@@ -209,7 +214,9 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
                     break;
                 case BusinessTypes::HOTEL:
                     $category = Category::find($data['category_id']);
-                    if ($category->type === CategoryTypes::SERVICE)
+                    if (class_basename($category->itemable_type ?? '') === class_basename(HotelRoom::class))
+                        $itemable = $this->hotelRoomRepository->set($itemableData);
+                    elseif ($category->type === CategoryTypes::SERVICE)
                         $itemable = $this->hotelServiceRepository->set($itemableData);
                     else
                         $itemable = $this->hotelProductRepository->set($itemableData);

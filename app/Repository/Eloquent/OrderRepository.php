@@ -23,6 +23,7 @@ use App\Repository\DiscountRepositoryInteface;
 use App\Repository\InvoiceRepositoryInterface;
 use App\Repository\OrderRepositoryInterface;
 use App\Repository\ReservationRepositoryInterface;
+use App\Services\HotelBookingService;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -254,6 +255,9 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         // Order rows and the coupon hold succeed or fail together: if the code was
         // taken by someone else in the meantime, no half-created order is left behind.
         $model = DB::transaction(function () use (&$data, &$couponData, $couponId, $business) {
+            if ($business?->type === BusinessTypes::HOTEL)
+                app(HotelBookingService::class)->priceOrderLines($data['order_lines'], $business);
+
             $couponDiscount = 0;
             $model = $this->model->create($this->process($data));
 
@@ -302,8 +306,8 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
                 'coupon_id'       => $couponId,
                 'coupon_code_id'  => $couponData['coupon_code_id'] ?? null,
                 'discount_amount' => $totalDiscountAmount,
-                // Chalets: insurance is returned to the customer later (debit invoice)
-                'refund_amount'   => $business?->type === BusinessTypes::CHALET ? $insuranceTotal : 0,
+                // Chalets & hotel rooms: insurance is returned to the customer later (debit invoice)
+                'refund_amount'   => in_array($business?->type, [BusinessTypes::CHALET, BusinessTypes::HOTEL]) ? $insuranceTotal : 0,
             ]);
             // Reserve the code for this unpaid order; it is counted as used only once paid.
             if ($couponData !== null) {
@@ -324,14 +328,15 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
 
         // Todo :: remove[0] and search for any
         // Don't send if there is a reservation as it will be sent from NewReservation Event
-        if (!isset($data['order_lines'][0]['reservation'])) {
+        if (!isset($data['order_lines'][0]['reservation']) || ($business?->type === BusinessTypes::HOTEL
+                && app(HotelBookingService::class)->hasItemsWithoutReservation($data['order_lines']))) {
             event(new NewOrder($model->id));
         }
         return $this->get($model->id);
     }
 
     /**
-     * Dashboard refund update from the order (chalets only, single debit invoice).
+     * Dashboard refund update from the order (chalets & hotels only, single debit invoice).
      * The debit invoice is the source of truth:
      *  - refund_amount → debit invoice amount
      *  - refund_status → "full" marks it paid, "none" marks it pending
@@ -342,7 +347,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
     {
         if (!array_key_exists('refund_amount', $data) && !array_key_exists('refund_status', $data))
             return;
-        if ($order->orderable?->business?->type !== BusinessTypes::CHALET)
+        if (!in_array($order->orderable?->business?->type, [BusinessTypes::CHALET, BusinessTypes::HOTEL]))
             return;
 
         $debits = $order->invoices()

@@ -1,0 +1,2686 @@
+{
+  "info": {
+    "name": "Hotels",
+    "_postman_id": "hotels-collection-v1",
+    "description": "Hotel rooms: nightly prices, availability, orders and date changes. See docs/HOTELS_API.md.\n\nBefore running: set base_url, web_url, business_id, branch_id, menu_id and the sign-in variables. The business must have the type \"hotel\". Run the folders in order, against a test server: they create real records.\n\nThe dates are set by the collection's pre-request script when check_in is empty or in the past: a Wednesday at least a week from now, and the days after it. The expected prices rely on them.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/api",
+      "type": "string"
+    },
+    {
+      "key": "web_url",
+      "value": "http://localhost",
+      "type": "string"
+    },
+    {
+      "key": "business_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "branch_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "menu_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "owner_email",
+      "value": "owner@example.com",
+      "type": "string"
+    },
+    {
+      "key": "owner_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "guest_email",
+      "value": "guest@example.com",
+      "type": "string"
+    },
+    {
+      "key": "guest_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "check_in",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "shorter_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "longer_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "longest_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "holiday_date",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "holiday_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "later_check_in",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "later_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staff_check_in",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staff_check_out",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "past_date",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "owner_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "guest_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rooms_category_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "room_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "weekday_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "holiday_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "services_category_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "service_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "service_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meals_category_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meal_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meal_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reservation_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "second_reservation_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoice_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoice_reference",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Upcoming dates, so the requests keep working: check_in is a Wednesday",
+          "var today = new Date(); today.setUTCHours(0, 0, 0, 0);",
+          "var day = function (date, days) { return new Date(date.getTime() + days * 86400000); };",
+          "var text = function (date) { return date.toISOString().slice(0, 10); };",
+          "var saved = pm.collectionVariables.get('check_in');",
+          "if (!saved || saved <= text(today)) {",
+          "    var wednesday = day(today, 7);",
+          "    while (wednesday.getUTCDay() !== 3) { wednesday = day(wednesday, 1); }",
+          "    var offsets = { check_in: 0, shorter_check_out: 2, check_out: 3, longer_check_out: 4, longest_check_out: 5,",
+          "        holiday_date: 14, holiday_check_out: 15, later_check_in: 21, later_check_out: 23, staff_check_in: 26, staff_check_out: 28 };",
+          "    Object.keys(offsets).forEach(function (name) { pm.collectionVariables.set(name, text(day(wednesday, offsets[name]))); });",
+          "    pm.collectionVariables.set('past_date', text(day(today, -2)));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Sign in",
+      "description": "Fill in the email and password variables first. Tokens are saved for the other requests.",
+      "item": [
+        {
+          "name": "Sign in - staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('owner_token', json.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{owner_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in - guest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('guest_token', json.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{guest_email}}\",\n  \"password\": \"{{guest_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Set up rooms (dashboard)",
+      "description": "Run in order. Creates a room with 2 units, a cleaning service and a meal.",
+      "item": [
+        {
+          "name": "Set the weekend nights",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/config",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "config"
+              ]
+            },
+            "description": "Days of the week, 0 = Sunday. \"4,5\" (Thursday and Friday nights) is the default.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"configurations\": [\n    {\n      \"key\": \"HOTEL_WEEKEND_NIGHTS\",\n      \"value\": \"4,5\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create the rooms category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('rooms_category_id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "categories"
+              ]
+            },
+            "description": "itemable_type \"HotelRoom\" is what makes the items of this category rooms.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menu_id\": {{menu_id}},\n  \"itemable_type\": \"HotelRoom\",\n  \"type\": \"product\",\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Rooms\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create a room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('room_id', json.id);",
+                  "pm.collectionVariables.set('weekday_price_id', json.prices.find(function (p) { return p.day_type === 'weekday'; }).id);",
+                  "pm.test('Has 2 units', function () { pm.expect(json.itemable.units).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": {{rooms_category_id}},\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Deluxe room\"\n    }\n  ],\n  \"itemable\": {\n    \"units\": 2,\n    \"unit_names\": [\n      \"101\",\n      \"102\"\n    ],\n    \"insurance\": 20,\n    \"bedrooms\": 1,\n    \"max_guests\": 2\n  },\n  \"prices\": [\n    {\n      \"price\": 40,\n      \"day_type\": \"weekday\"\n    },\n    {\n      \"price\": 60,\n      \"day_type\": \"weekend\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update the room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Guests updated', function () { pm.expect(json.itemable.max_guests).to.eql(3); });",
+                  "pm.test('Units kept', function () { pm.expect(json.itemable.units).to.eql(2); });",
+                  "pm.test('Still two prices', function () { pm.expect(json.prices.length).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items/{{room_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items",
+                "{{room_id}}"
+              ]
+            },
+            "description": "Only the fields you send change. Send the id of a price to change it; without an id a new price is added. A price with an id must include locales (it can be empty), or the server answers 500.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemable\": {\n    \"max_guests\": 3\n  },\n  \"prices\": [\n    {\n      \"id\": {{weekday_price_id}},\n      \"price\": 40,\n      \"day_type\": \"weekday\",\n      \"locales\": []\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create a holiday",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('holiday_id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/holidays",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "holidays"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"{{holiday_date}} 00:00:00\",\n  \"to\": \"{{holiday_date}} 23:59:59\",\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Special day\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set the holiday price of the room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items/{{room_id}}/holidays/sync",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items",
+                "{{room_id}}",
+                "holidays",
+                "sync"
+              ]
+            },
+            "description": "Replaces the whole list of holidays of the room.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holidays\": [\n    {\n      \"holidayId\": {{holiday_id}},\n      \"price\": 100\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create the services category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('services_category_id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "categories"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menu_id\": {{menu_id}},\n  \"type\": \"service\",\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Room service\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create a service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('service_id', json.id);",
+                  "pm.collectionVariables.set('service_price_id', json.prices[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": {{services_category_id}},\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Room cleaning\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"price\": 5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create the restaurant category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('meals_category_id', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "categories"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menu_id\": {{menu_id}},\n  \"type\": \"product\",\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Restaurant\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create a meal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('meal_id', json.id);",
+                  "pm.collectionVariables.set('meal_price_id', json.prices[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": {{meals_category_id}},\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Club sandwich\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"price\": 3\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Search and price (new endpoints)",
+      "description": "Public, no sign-in needed.",
+      "item": [
+        {
+          "name": "Free rooms for a stay",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('The new room is listed', function () { pm.expect(json.data.some(function (r) { return r.item.id == pm.collectionVariables.get('room_id'); })).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/available?from={{check_in}}&to={{check_out}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "available"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{check_in}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{check_out}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Price of a stay",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Nights: 40 + 60 + 60', function () { pm.expect(Number(json.nights_total)).to.eql(160); });",
+                  "pm.test('Total with insurance', function () { pm.expect(Number(json.total)).to.eql(180); });",
+                  "pm.test('Two free units', function () { pm.expect(json.free_units).to.eql([1, 2]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/{{room_id}}/quote?from={{check_in}}&to={{check_out}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "{{room_id}}",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{check_in}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{check_out}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Price of a stay with a holiday",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Holiday price', function () { pm.expect(json.nights[0].type).to.eql(\"holiday\"); });",
+                  "pm.test('Price', function () { pm.expect(Number(json.nights_total)).to.eql(100); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/{{room_id}}/quote?from={{holiday_date}}&to={{holiday_check_out}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "{{room_id}}",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{holiday_date}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{holiday_check_out}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: check-out before check-in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/{{room_id}}/quote?from={{check_out}}&to={{check_in}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "{{room_id}}",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{check_out}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{check_in}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: check-in date has passed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/{{room_id}}/quote?from={{past_date}}&to={{check_out}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "{{room_id}}",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{past_date}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{check_out}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: not a room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/hotel-rooms/{{meal_id}}/quote?from={{check_in}}&to={{check_out}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "hotel-rooms",
+                "{{meal_id}}",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{check_in}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{check_out}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Order (guest)",
+      "description": "POST .../orders is the existing endpoint. Prices sent by the app are ignored.",
+      "item": [
+        {
+          "name": "Book a room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('order_id', json.id);",
+                  "pm.test('Total', function () { pm.expect(Number(json.total_price)).to.eql(180); });",
+                  "pm.test('Insurance to refund', function () { pm.expect(Number(json.refund_amount)).to.eql(20); });",
+                  "pm.collectionVariables.set('reservation_id', json.orderlines[0].reservation.id);",
+                  "var due = json.orderlines[0].reservation.data.invoices.find(function (i) { return i.type === 'credit'; });",
+                  "pm.collectionVariables.set('invoice_id', due.id);",
+                  "pm.collectionVariables.set('invoice_reference', due.reference_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 14:00:00\",\n        \"to\": \"{{check_out}} 12:00:00\",\n        \"notes\": \"Late arrival\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Book a chosen unit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('second_reservation_id', json.orderlines[0].reservation.id);",
+                  "pm.test('Unit', function () { pm.expect(json.orderlines[0].reservation.unit).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 14:00:00\",\n        \"to\": \"{{check_out}} 12:00:00\",\n        \"unit\": 2\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: room is full",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 14:00:00\",\n        \"to\": \"{{check_out}} 12:00:00\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Room, cleaning and meals in one order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Total: 40 + 60 + 20 + 5 + 6', function () { pm.expect(Number(json.total_price)).to.eql(131); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{later_check_in}} 14:00:00\",\n        \"to\": \"{{later_check_out}} 12:00:00\"\n      }\n    },\n    {\n      \"item_id\": {{service_id}},\n      \"price_id\": {{service_price_id}},\n      \"reservation\": {\n        \"from\": \"{{later_check_in}} 14:00:00\",\n        \"to\": \"{{later_check_out}} 12:00:00\"\n      }\n    },\n    {\n      \"item_id\": {{meal_id}},\n      \"price_id\": {{meal_price_id}},\n      \"count\": 2\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Meals only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Total', function () { pm.expect(Number(json.total_price)).to.eql(6); });",
+                  "pm.test('Nothing to refund', function () { pm.expect(Number(json.refund_amount)).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{meal_id}},\n      \"price_id\": {{meal_price_id}},\n      \"count\": 2\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: two rooms in one order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{later_check_in}} 14:00:00\",\n        \"to\": \"{{later_check_out}} 12:00:00\"\n      }\n    },\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{later_check_in}} 14:00:00\",\n        \"to\": \"{{later_check_out}} 12:00:00\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: room without dates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}}\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('The new order is listed', function () { pm.expect(json.data.some(function (o) { return o.id == pm.collectionVariables.get('order_id'); })).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My bookings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var booking = json.data.find(function (r) { return r.id == pm.collectionVariables.get('reservation_id'); });",
+                  "pm.test('Three nights saved', function () { pm.expect(booking.data.nights.length).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open one order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Same record', function () { pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('order_id')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders/{{order_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open one booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Same record', function () { pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('reservation_id')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open one invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Same record', function () { pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('invoice_id')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/invoices/{{invoice_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Change a booking (staff)",
+      "description": "Existing endpoint; the order and invoices of a hotel booking now follow its dates.",
+      "item": [
+        {
+          "name": "Open the order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Same record', function () { pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('order_id')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/orders/{{order_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open the invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Same record', function () { pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('invoice_id')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/invoices/{{invoice_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add a night before payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var due = json.invoices.filter(function (i) { return i.type === 'credit'; });",
+                  "pm.test('One invoice', function () { pm.expect(due.length).to.eql(1); });",
+                  "pm.test('New amount: 180 + 40', function () { pm.expect(Number(due[0].amount)).to.eql(220); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "description": "The unpaid invoice gets the new amount.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{longer_check_out}} 12:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark the invoice paid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/invoices/{{invoice_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"paid\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove nights after payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var refund = json.invoices.find(function (i) { return i.description === 'Booking dates changed'; });",
+                  "pm.test('Refund', function () { pm.expect([refund.type, Number(refund.amount), refund.status]).to.eql([\"debit\", 100, \"pending\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "description": "The paid invoice stays as it is. A pending refund is added for the removed nights.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{shorter_check_out}} 12:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add the nights back",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "var extra = json.invoices.filter(function (i) { return i.description === 'Booking dates changed'; });",
+                  "pm.test('Refund canceled, extra night to pay', function () { pm.expect(extra.map(function (i) { return [i.type, Number(i.amount), i.status]; })).to.eql([[\"debit\", 0, \"canceled\"], [\"credit\", 40, \"pending\"]]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "description": "The refund is used up first, then a new unpaid invoice is added for the rest.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{longest_check_out}} 12:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change the notes only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Nights kept', function () { pm.expect(json.data.nights.length).to.eql(5); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": [\n    \"Extra pillows\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: dates taken by another booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{reservation_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{check_out}} 12:00:00\",\n  \"unit\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel a booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Canceled', function () { pm.expect(json.status).to.eql(\"canceled\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations/{{second_reservation_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "{{second_reservation_id}}"
+              ]
+            },
+            "description": "The unit is free again.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"canceled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Booking made by staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Unit assigned', function () { pm.expect(json.unit).to.eql(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/branches/{{branch_id}}/reservations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations"
+              ]
+            },
+            "description": "No order: staff set the invoices, and later date changes leave them alone.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservable_id\": {{room_id}},\n  \"reservable_type\": \"App\\\\Models\\\\Item\",\n  \"from\": \"{{staff_check_in}} 14:00:00\",\n  \"to\": \"{{staff_check_out}} 12:00:00\",\n  \"invoices\": [\n    {\n      \"amount\": 70,\n      \"type\": \"credit\",\n      \"status\": \"pending\",\n      \"payment_type\": \"cash\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Invoice pages",
+      "description": "Web pages, no sign-in needed.",
+      "item": [
+        {
+          "name": "Invoice page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{web_url}}/invoices/{{invoice_reference}}",
+              "host": [
+                "{{web_url}}"
+              ],
+              "path": [
+                "invoices",
+                "{{invoice_reference}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invoice page in Arabic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{web_url}}/invoices/{{invoice_reference}}?lang=ar",
+              "host": [
+                "{{web_url}}"
+              ],
+              "path": [
+                "invoices",
+                "{{invoice_reference}}"
+              ],
+              "query": [
+                {
+                  "key": "lang",
+                  "value": "ar"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

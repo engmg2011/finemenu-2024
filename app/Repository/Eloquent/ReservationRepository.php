@@ -21,6 +21,7 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Repository\ReservationRepositoryInterface;
 use App\Services\AuditService;
+use App\Services\HotelBookingService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Model;
@@ -172,7 +173,11 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         $data['reserved_by_id'] = auth('sanctum')->user()->id;
         $data['reserved_for_id'] = $data['reserved_for_id'] ?? request()->get('reserved_for_id') ?? auth('sanctum')->user()->id;
 
-        $model = $this->model->create($this->process($data));
+        $business = Business::find($businessId);
+        $save = fn($data) => $this->model->create($this->process($data));
+        $model = $business->type === BusinessTypes::HOTEL
+            ? app(HotelBookingService::class)->book($data, $business, $branchId, $save)
+            : $save($data);
         $this->fillUserCivilId($model->reserved_for_id, $data);
         $this->setModelRelations($model, $data);
 
@@ -225,11 +230,16 @@ class ReservationRepository extends BaseRepository implements ReservationReposit
         }
 
         // TODO:: check if data['paid']
-        $model = tap($reservation)
-            ->update($this->process($data));
+        $save = function ($data) use ($reservation) {
+            $reservation->update($this->process($data));
+            $this->setModelRelations($reservation, $data);
+            return $reservation;
+        };
+        $model = $reservation->business?->type === BusinessTypes::HOTEL
+            ? app(HotelBookingService::class)->book($data, $reservation->business, $reservation->branch_id, $save, $reservation)
+            : $save($data);
 
         $this->fillUserCivilId($model->reserved_for_id, $data);
-        $this->setModelRelations($model, $data);
 
         $this->setReservationCashedData($model->id, $data['civil_id'] ?? null);
 

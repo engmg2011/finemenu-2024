@@ -17,6 +17,7 @@ use App\Repository\Eloquent\SettingRepository;
 use App\Repository\InvoiceRepositoryInterface;
 use App\Services\AuditService;
 use App\Services\BusinessAccess;
+use App\Services\HotelBookingService;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -129,18 +130,19 @@ class InvoicesController extends Controller
             $invoice->business_id, $invoice->branch_id);
         if ($invoice->type === PaymentConstants::INVOICE_DEBIT && $invoice->order_id)
             Order::find($invoice->order_id)?->syncRefundFromInvoices();
-        app(ReservationRepository::class)->setReservationInvoicesCashedData($reservation_id);
+        if ($reservation_id)
+            app(ReservationRepository::class)->setReservationInvoicesCashedData($reservation_id);
         return \response()->json($deleted);
     }
 
     public function showInvoice($referenceId)
     {
-        return view('invoice', $this->invoiceViewData($referenceId));
+        return $this->invoiceView($referenceId);
     }
 
     public function download($referenceId){
 
-        $html = view('invoice', $this->invoiceViewData($referenceId))->render();
+        $html = $this->invoiceView($referenceId)->render();
 
         $Arabic = new Arabic();
 
@@ -156,6 +158,12 @@ class InvoicesController extends Controller
             ->download('invoice.pdf',array('Attachment'=>0));
     }
 
+    private function invoiceView($referenceId)
+    {
+        $data = $this->invoiceViewData($referenceId);
+        return view($data['invoice']->reservation ? 'invoice' : 'order-invoice', $data);
+    }
+
     private function invoiceViewData($referenceId): array
     {
         App::setLocale(request('lang', 'en'));
@@ -169,11 +177,16 @@ class InvoicesController extends Controller
         if (!$invoice->description)
             $invoice->description = $paymentHint;
 
+        if (!$invoice->reservation)
+            return compact('invoice');
+
         $reservation = $invoice['reservation'];
         $reservable = $invoice['reservation']['data']['reservable'];
         $divStyle = "background-color:#f0f0f0;border-radius:5px;padding:5px;margin:5px 5px;font-size: 1rem";
 
-        $invoicesList = $invoice->reservation->invoices;
+        $invoicesList = $invoice->reservation->invoices
+            ->reject(fn($inv) => $inv->status === PaymentConstants::INVOICE_CANCELED
+                && $inv->description === HotelBookingService::DATES_CHANGED);
         $invoices = $invoicesList->reject(fn($inv) => $inv->id == $invoice->id)->prepend($invoice);
 
         $totalCredit = $invoicesList
@@ -183,6 +196,12 @@ class InvoicesController extends Controller
             ->filter(fn($inv) => $inv->type == PaymentConstants::INVOICE_DEBIT)
             ->sum('amount');
         $rentAmount = $totalCredit - $totalDebit;
+        // Refunds for removed hotel nights aren't insurance
+        $nightsRefund = $invoicesList
+            ->filter(fn($inv) => $inv->type == PaymentConstants::INVOICE_DEBIT
+                && $inv->description === HotelBookingService::DATES_CHANGED)
+            ->sum('amount');
+        $totalDebit -= $nightsRefund;
 
         return compact(
             'invoice',
@@ -192,6 +211,7 @@ class InvoicesController extends Controller
             'rentAmount',
             'totalCredit',
             'totalDebit',
+            'nightsRefund',
             'invoices'
         ) + ['imageData' => $this->invoiceLogoImageData($invoice)];
     }
