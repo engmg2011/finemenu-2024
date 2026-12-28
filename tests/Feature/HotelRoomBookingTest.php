@@ -42,6 +42,7 @@ class HotelRoomBookingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo('2027-01-04 09:00:00'); // the stays below must not be in the past
         config(['broadcasting.default' => 'log', 'responsecache.cache_store' => 'array']);
         Bus::fake([SendNewReservationNotification::class, SendUpdateReservationNotification::class]);
 
@@ -182,6 +183,27 @@ class HotelRoomBookingTest extends TestCase
         $this->order($this->line($item, '2027-01-06', '2027-01-07'), $this->line($item, '2027-01-06', '2027-01-07'))
             ->assertStatus(422);
         $this->assertSame(0, Order::count());
+    }
+
+    public function test_a_stay_can_not_start_before_today(): void
+    {
+        $item = $this->item();
+        $this->travelTo('2027-01-06 20:30:00'); // 23:30 in Kuwait, still January 6
+        $this->quote($item, '2027-01-06', '2027-01-07')->assertOk()->assertJson(['available' => true]);
+        $this->travelTo('2027-01-06 21:30:00'); // 00:30 in Kuwait, January 7
+        $this->quote($item, '2027-01-06', '2027-01-08')->assertStatus(422);
+        $this->getJson($this->url('hotel-rooms/available?from=2027-01-06&to=2027-01-08'))->assertStatus(422);
+        $this->order($this->line($item, '2027-01-06', '2027-01-08'))->assertStatus(422);
+        $this->assertSame(0, Order::count());
+        $this->order($this->line($item, '2027-01-07', '2027-01-08'))->assertOk();
+    }
+
+    public function test_staff_can_change_a_stay_that_has_started(): void
+    {
+        $reservation = $this->book();
+        $this->travelTo('2027-01-08 09:00:00');
+        $this->changeDates($reservation, '2027-01-06', '2027-01-10')->assertOk();
+        $this->assertInvoices(['credit 220 pending', 'debit 20 pending'], $reservation);
     }
 
     public function test_available_lists_only_free_rooms_of_the_branch(): void

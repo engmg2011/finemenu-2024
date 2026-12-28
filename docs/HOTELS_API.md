@@ -6,7 +6,7 @@ Base URL: `https://api.menu-ai.net`
 
 To try the requests, import [Hotels.postman_collection.json](../Hotels.postman_collection.json) into Postman. Use a test server, because it creates real records.
 
-Everything here applies only when the business `type` is `hotel`. Chalets and other businesses keep their pricing and booking rules.
+Unless noted, everything here applies only when the business `type` is `hotel`. Chalets and other businesses keep their pricing and booking rules.
 
 ## What changed
 
@@ -28,6 +28,7 @@ Everything here applies only when the business `type` is `hotel`. Chalets and ot
 | Update a booking | The order and its invoices follow the new dates |
 | Update an order | `refund_amount` and `refund_status` now work for hotels, as for chalets |
 | Mark an invoice paid | Completes every booking of the order, not only the first |
+| Open one order, booking or invoice | Returns the record in the URL. [Details](#open-one-record) |
 | Invoice page and online payment | Now also work for orders without a booking, such as meals only |
 
 ## What each team needs to do
@@ -77,6 +78,7 @@ The insurance is added once per booking and is refundable. Coupons never apply t
 - Booking dates in responses are in **UTC**. For a business in Kuwait, `2027-01-06 14:00:00` comes back as `2027-01-06 11:00:00`.
 - The dates inside `nights` are in the business timezone.
 - A stay is 1 to 365 nights.
+- Guests can check in today or later, by the date in the business timezone. Staff can still record or change a stay that has already started, from the [bookings endpoints](#4-change-a-booking-dashboard).
 
 ## 1. Set up rooms (dashboard)
 
@@ -266,7 +268,7 @@ The quote doesn't include discounts or coupons, and it doesn't hold the room.
 | Status | Meaning |
 |---|---|
 | `404` | The item isn't a room of this branch, or it is hidden |
-| `422` | Dates are missing, check-out isn't at least one day after check-in, or the stay is too long |
+| `422` | Dates are missing, check-out isn't at least one day after check-in, the check-in date has passed, or the stay is too long |
 
 **Don't use these older endpoints for hotel rooms:** `reservables/filter` never lists them, and `reservations/check` doesn't follow the hotel rules.
 
@@ -327,9 +329,21 @@ A room, a cleaning visit and two meals in one order:
 |---|---|
 | `400` | The room or the chosen unit isn't free |
 | `401` | Not signed in |
-| `422` | No dates for the room, more than one room, or a night without a price |
+| `422` | No dates for the room, a check-in date that has passed, more than one room, or a night without a price |
 
 If an order is refused, nothing is saved.
+
+### Open one record
+
+```
+GET /api/webapp/business/{businessId}/branches/{branchId}/orders/{orderId}
+GET /api/webapp/business/{businessId}/branches/{branchId}/reservations/{reservationId}
+GET /api/webapp/business/{businessId}/branches/{branchId}/invoices/{invoiceId}
+```
+
+These return the record in the URL if it belongs to the signed-in guest. Otherwise they answer `404`. This applies to every business type, not only hotels.
+
+Before, the server used the business id instead of the record id, so they returned the wrong record or `401`. The dashboard's `orders/{orderId}` and `invoices/{invoiceId}` had the same problem. They now return the record if it belongs to the branch in the URL, otherwise `404`.
 
 ### Unpaid bookings
 
@@ -419,9 +433,5 @@ GET /invoices/{referenceId}/pdf
 
 ## Known limits
 
-- **Opening one record by id returns the wrong record** on this branch. The server uses the business id instead of the record id. Use the lists instead (`orders`, `reservations`, `invoices`) until it is fixed. It affects:
-  - Guest app: `orders/{id}`, `reservations/{id}` and `invoices/{id}`
-  - Dashboard: `orders/{id}` and `invoices/{id}`, only when reading
-- Dates in the past are accepted, so the app should not offer them.
 - The stock of hotel products isn't checked.
 - An order for a service or a meal alone doesn't say which room the guest is in. Ask for it and send it in the order's `note`.

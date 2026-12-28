@@ -57,7 +57,7 @@ class HotelBookingService
         usort($orderLines, fn($a, $b) => $isRoom($b) <=> $isRoom($a));
 
         $line = &$orderLines[0];
-        $nights = $this->nights($line['reservation']['from'] ?? null, $line['reservation']['to'] ?? null, $business);
+        $nights = $this->newNights($line['reservation']['from'] ?? null, $line['reservation']['to'] ?? null, $business);
         $prices = $this->nightlyPrices(Item::find($line['item_id']), $nights, $business);
         if (!$this->isPriced($prices))
             abort(422, "This room has no price for the selected dates");
@@ -238,7 +238,7 @@ class HotelBookingService
     /** What a stay costs and which units are free, before booking. */
     public function quote(Item $item, $from, $to, Business $business, $branchId): array
     {
-        $nights = $this->nights($from, $to, $business);
+        $nights = $this->newNights($from, $to, $business);
         $prices = $this->nightlyPrices($item, $nights, $business);
         $freeUnits = $this->freeUnits($item->itemable, $nights, $business, $branchId);
         $isPriced = $this->isPriced($prices);
@@ -267,6 +267,15 @@ class HotelBookingService
     {
         return HotelRoom::whereIn('item_id', array_filter($itemIds))
             ->orderBy('id')->lockForUpdate()->get()->keyBy('item_id');
+    }
+
+    /** The nights of a stay a guest asks for: it can start today but not earlier. Staff may still change a started stay. */
+    private function newNights($from, $to, Business $business): array
+    {
+        $nights = $this->nights($from, $to, $business);
+        if ($nights[0] < now($this->timezone($business))->format('Y-m-d'))
+            abort(422, "The check-in date has passed");
+        return $nights;
     }
 
     /** @return string[] the dates (Y-m-d) of the nights between two UTC times */
