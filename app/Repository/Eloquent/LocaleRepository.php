@@ -34,11 +34,12 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
         $dataLocales = [];
         if ($model && count($locales) > 0) {
             foreach ($locales as $singleLocale) {
-                $singleLocale += [
+                // The text always belongs to this model, whatever owner the request sends
+                $singleLocale = [
                     'localizable_id' => $model->id,
                     'localizable_type' => get_class($model),
                     'locale' => $singleLocale['locale'] ?? App::getLocale()
-                ];
+                ] + $singleLocale;
                 $dataLocales[] = $this->processLocale($singleLocale);
             }
         } else
@@ -52,13 +53,15 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
     }
 
     /**
+     * A text id of another record is ignored: its text stays untouched and the model gets a new one.
+     *
      * @param $model // The localizable model
      * @param $locales // The locales data
      */
     public function setLocales($model, $locales)
     {
         foreach ($locales as &$locale) {
-            if (!isset($locale['id']))
+            if (!isset($locale['id']) || !$this->belongsToModel($locale['id'], $model))
                 $this->createLocale($model, [$locale]);
             else
                 // Be noted that locale id sent in locale not model
@@ -70,6 +73,12 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
                     "localizable_id" => $model->id
                 ]);
         }
+    }
+
+    private function belongsToModel($localeId, $model): bool
+    {
+        return $this->model->where(['id' => $localeId, 'localizable_type' => get_class($model),
+            'localizable_id' => $model->id])->exists();
     }
 
     public function deleteEntityLocales($model)
