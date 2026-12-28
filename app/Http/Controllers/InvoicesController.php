@@ -14,6 +14,7 @@ use App\Repository\Eloquent\ReservationRepository;
 use App\Repository\Eloquent\SettingRepository;
 use App\Repository\InvoiceRepositoryInterface;
 use App\Services\AuditService;
+use App\Services\HotelBookingService;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -144,7 +145,9 @@ class InvoicesController extends Controller
         $reservable = $invoice['reservation']['data']['reservable'];
         $divStyle = "background-color:#f0f0f0;border-radius:5px;padding:5px;margin:5px 5px;font-size: 1rem";
 
-        $invoicesList = $invoice->reservation->invoices;
+        $invoicesList = $invoice->reservation->invoices
+            ->reject(fn($inv) => $inv->status === PaymentConstants::INVOICE_CANCELED
+                && $inv->description === HotelBookingService::DATES_CHANGED);
         $invoices = $invoicesList->reject(fn($inv) => $inv->id == $invoice->id)->prepend($invoice);
 
         $totalCredit = $invoicesList
@@ -154,6 +157,12 @@ class InvoicesController extends Controller
             ->filter(fn($inv) => $inv->type == PaymentConstants::INVOICE_DEBIT)
             ->sum('amount');
         $rentAmount = $totalCredit - $totalDebit;
+        // Refunds for removed hotel nights aren't insurance
+        $nightsRefund = $invoicesList
+            ->filter(fn($inv) => $inv->type == PaymentConstants::INVOICE_DEBIT
+                && $inv->description === HotelBookingService::DATES_CHANGED)
+            ->sum('amount');
+        $totalDebit -= $nightsRefund;
 
         return compact(
             'invoice',
@@ -163,6 +172,7 @@ class InvoicesController extends Controller
             'rentAmount',
             'totalCredit',
             'totalDebit',
+            'nightsRefund',
             'invoices'
         ) + ['imageData' => $this->invoiceLogoImageData($invoice)];
     }

@@ -283,6 +283,14 @@ class HotelRoomBookingTest extends TestCase
         $this->assertEquals([120, 80], [$reservation->order->total_price, $reservation->order->refund_amount]);
         $this->assertEquals(100, $reservation->fresh()->data['rent_total']);
 
+        // the refund has its own line, apart from the insurance
+        $page = '/invoices/' . Invoice::where('type', 'credit')->sole()->reference_id;
+        $text = preg_replace('/\s+/', ' ', strip_tags($this->get($page)->assertOk()->getContent()));
+        $this->assertStringContainsString('Total Rent : 100 KWD Insurance : 20 KWD Refund for removed nights : 60 KWD', $text);
+        $this->assertStringContainsString('Refundable after checkout', $text);
+        $this->assertSame(2, substr_count($text, 'Refund for removed nights'));
+        $this->get("$page?lang=ar")->assertOk()->assertSee('استرداد قيمة الليالي الملغاة');
+
         // 40 is added: the refund shrinks, then disappears, then the guest owes the rest
         $this->changeDates($reservation, '2027-01-05', '2027-01-08')->assertOk();
         $this->assertInvoices(['credit 180 paid', 'debit 20 pending', 'debit 20 pending'], $reservation);
@@ -294,7 +302,7 @@ class HotelRoomBookingTest extends TestCase
         $extra = Invoice::orderByDesc('id')->first();
         $this->assertSame([$reservation->id, $this->user->id, $this->branch->id, 'cash'],
             [$extra->reservation_id, $extra->invoice_for_id, $extra->branch_id, $extra->payment_type]);
-        $this->get("/invoices/$extra->reference_id")->assertOk();
+        $this->get("/invoices/$extra->reference_id")->assertOk()->assertDontSee('Refund for removed nights');
     }
 
     public function test_an_amount_set_by_staff_with_the_new_dates_is_kept(): void
@@ -452,7 +460,8 @@ class HotelRoomBookingTest extends TestCase
     public function test_reservation_invoice_page_still_works(): void
     {
         $order = Order::find($this->order($this->line($this->item(), '2027-01-06', '2027-01-09'))->json('id'));
-        $this->get('/invoices/' . $order->invoices[0]->reference_id)->assertOk()->assertSee('160');
+        $this->get('/invoices/' . $order->invoices[0]->reference_id)->assertOk()->assertSee('160')
+            ->assertSee('Booking from')->assertDontSee('invoices.');
     }
 
     public function test_other_items_and_chalets_keep_their_pricing(): void

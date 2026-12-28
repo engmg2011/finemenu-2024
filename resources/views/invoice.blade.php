@@ -46,6 +46,12 @@ use Carbon\Carbon;
         <span> {{ __("invoices.Insurance") }} </span>:
         <span style="font-weight:bold;">{{ $totalDebit }} {{ __("invoices.KWD") }}</span>
     </p>
+    @if($nightsRefund > 0)
+        <p>
+            <span> {{ __("invoices.Refund for removed nights") }} </span>:
+            <span style="font-weight:bold;">{{ $nightsRefund }} {{ __("invoices.KWD") }}</span>
+        </p>
+    @endif
     <p>
         <span>{{ __("invoices.Check-in") }}:</span>
         <span
@@ -122,7 +128,8 @@ use Carbon\Carbon;
         <p>
             @if($inv['type'] == 'debit')
                 <span>{{ __("invoices.Note") }}:</span>
-                <span style="font-weight:bold;"> {{ __("invoices.Refundable after checkout") }}.
+                <span style="font-weight:bold;"> {{ $inv['description'] === \App\Services\HotelBookingService::DATES_CHANGED
+                    ? __("invoices.Refund for removed nights") : __("invoices.Refundable after checkout") }}.
             @endif
         </p>
 

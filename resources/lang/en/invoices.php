@@ -2,6 +2,7 @@
 
 return [
     'BOOKING' => 'BOOKING',
+    'Booking from' => 'Booking from',
     'Booking' => 'Booking',
     'nights' => 'nights',
     'Unit' => 'Unit',
@@ -24,6 +25,7 @@ return [
     'Paid AT' => 'Paid AT',
     'Note' => 'Note',
     'Refundable after checkout' => 'Refundable after checkout',
+    'Refund for removed nights' => 'Refund for removed nights',
     'REFERENCE ID' => 'REFERENCE ID',
     'Customer Name' => 'Customer Name',
     'Customer Email' => 'Customer Email',

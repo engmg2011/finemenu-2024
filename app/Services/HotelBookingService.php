@@ -36,7 +36,7 @@ class HotelBookingService
     private const DEFAULT_WEEKEND_NIGHTS = '4,5';
 
     /** Marks the invoices added when the dates of a paid booking change */
-    private const DATES_CHANGED = 'Booking dates changed';
+    public const DATES_CHANGED = 'Booking dates changed';
 
     /**
      * Sets the prices of the rooms in a new order; prices sent by the client are ignored.
