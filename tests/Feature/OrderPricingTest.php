@@ -7,16 +7,23 @@ use App\Jobs\SendNewReservationNotification;
 use App\Models\Branch;
 use App\Models\Business;
 use App\Models\Category;
+use App\Models\Discount;
 use App\Models\Holiday;
 use App\Models\Item;
 use App\Models\Menu;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\Price;
 use App\Models\User;
 use App\Repository\Eloquent\ItemRepository;
+use App\Repository\OrderRepositoryInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Bus;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** Needs the MySQL "testing" database. */
@@ -59,8 +66,24 @@ class OrderPricingTest extends TestCase
 
     private function order(array ...$lines)
     {
-        return $this->postJson("/api/webapp/business/{$this->business->id}/branches/{$this->branch->id}/orders",
-            ['order_lines' => $lines]);
+        return $this->postOrder(['order_lines' => $lines]);
+    }
+
+    private function postOrder(array $data, string $prefix = 'webapp/')
+    {
+        return $this->postJson("/api/{$prefix}business/{$this->business->id}/branches/{$this->branch->id}/orders", $data);
+    }
+
+    private function pricedLine(Item $item = null): array
+    {
+        $item ??= $this->item();
+        return ['item_id' => $item->id, 'price_id' => $item->prices[0]->id];
+    }
+
+    private function allow(string $permission): void
+    {
+        Permission::findOrCreate($permission, 'web');
+        $this->user->givePermissionTo($permission);
     }
 
     private function assertNothingCreated(): void
@@ -129,5 +152,109 @@ class OrderPricingTest extends TestCase
         $this->order(['item_id' => $item->id, 'holiday_id' => $holiday->id,
                 'reservation' => ['from' => '2027-02-10 14:00:00', 'to' => '2027-02-12 12:00:00']] + self::CLIENT_PRICES)
             ->assertOk()->assertJson(['total_price' => 510]);
+    }
+
+    /** @dataProvider orderLevelFields */
+    public function test_customer_can_not_change_the_order_with(array $fields): void
+    {
+        $this->postOrder(['order_lines' => [$this->pricedLine()]] + $fields)
+            ->assertOk()->assertJson(['total_price' => 200, 'paid' => false, 'discounts' => []]);
+        $this->assertSame([0, 1], [Discount::count(), Price::count()]);
+    }
+
+    public static function orderLevelFields(): array
+    {
+        return [
+            'discounts' => [['discounts' => [['amount' => 199, 'type' => 'value']]]],
+            'addons' => [['addons' => [['amount' => 199, 'type' => 'value']]]],
+            'prices' => [['prices' => [['price' => 1]]]],
+            'paid' => [['paid' => true]],
+        ];
+    }
+
+    /** @dataProvider bothCallers */
+    public function test_existing_records_are_never_overwritten(bool $staff): void
+    {
+        if ($staff) $this->allow('branch.' . $this->branch->id);
+        $item = $this->item([['price' => 200, 'locales' => [['name' => 'Large', 'locale' => 'en']]]]);
+        $discount = $item->discounts()->create(['amount' => 5, 'type' => 'value', 'user_id' => $this->user->id]);
+        $price = $item->prices[0];
+        $locale = $price->locales()->sole();
+        $before = [$price->fresh()->toArray(), $discount->fresh()->toArray(), $locale->fresh()->toArray()];
+
+        $changed = [['id' => $discount->id, 'amount' => 1, 'type' => 'value']];
+        $this->postOrder(['order_lines' => [$this->pricedLine($item)], 'discounts' => $changed, 'addons' => $changed,
+            'prices' => [['id' => $price->id, 'price' => 1, 'locales' => [['id' => $locale->id, 'name' => 'Hacked']]]]])
+            ->assertOk();
+        $this->assertSame($before, [$price->fresh()->toArray(), $discount->fresh()->toArray(), $locale->fresh()->toArray()]);
+    }
+
+    public static function bothCallers(): array
+    {
+        return ['customer' => [false], 'staff' => [true]];
+    }
+
+    /** @dataProvider staffPermissions */
+    public function test_staff_can_create_paid_and_discounted_orders(string $permission): void
+    {
+        $this->allow(strtr($permission, ['{business}' => $this->business->id, '{branch}' => $this->branch->id]));
+        $this->user->update(['business_id' => $this->business->id]);
+        Role::findOrCreate('cashier', 'web');
+        $this->user->assignRole('cashier');
+
+        $this->postOrder(['order_lines' => [$this->pricedLine()], 'paid' => true,
+            'discounts' => [['amount' => 50, 'type' => 'value']]], '')
+            ->assertOk()->assertJson(['total_price' => 150, 'subtotal_price' => 200, 'paid' => true]);
+    }
+
+    public static function staffPermissions(): array
+    {
+        return ['owner' => ['business.{business}'], 'branch' => ['branch.{branch}'],
+            'orders only' => ['branch.{branch}.orders.create']];
+    }
+
+    public function test_dashboard_route_does_not_replace_the_permission(): void
+    {
+        $this->user->update(['business_id' => $this->business->id]);
+        $order = ['order_lines' => [$this->pricedLine()], 'paid' => true,
+            'discounts' => [['amount' => 199, 'type' => 'value']]];
+        foreach (explode('|', businessRoles()) as $role)
+            Role::findOrCreate($role, 'web');
+        $this->postOrder($order, '')->assertForbidden();
+
+        // A role isn't enough, nor is a permission of another branch or for another action
+        $this->user->assignRole('cashier');
+        $this->allow('branch.' . ($this->branch->id + 1));
+        $this->allow('branch.' . $this->branch->id . '.orders.read');
+        $this->postOrder($order, '')->assertOk()->assertJson(['total_price' => 200, 'paid' => false]);
+    }
+
+    /** @dataProvider wrongCounts */
+    public function test_wrong_count_is_refused($count): void
+    {
+        $this->order(['count' => $count] + $this->pricedLine())->assertStatus(422);
+        $this->assertNothingCreated();
+    }
+
+    public static function wrongCounts(): array
+    {
+        return ['negative' => [-5], 'zero' => [0], 'fraction' => [0.4], 'above one' => [1.5], 'text' => ['two'], 'list' => [[2]]];
+    }
+
+    public function test_missing_null_and_text_counts_still_work(): void
+    {
+        $line = $this->pricedLine();
+        $this->order($line, ['count' => null] + $line, ['count' => '3'] + $line)
+            ->assertOk()->assertJson(['total_price' => 1000]);
+    }
+
+    /** The diet plan code calls the repository itself, with a paid order it built */
+    public function test_orders_created_by_our_own_code_stay_paid(): void
+    {
+        request()->setRouteResolver(fn() => (new Route('POST', '{businessId}/{branchId}', fn() => null))
+            ->bind(Request::create("/{$this->business->id}/{$this->branch->id}", 'POST')));
+        $order = app(OrderRepositoryInterface::class)->create(['business_id' => $this->business->id,
+            'branch_id' => $this->branch->id, 'paid' => true, 'order_lines' => [['count' => 1] + $this->pricedLine()]]);
+        $this->assertEquals([200, 1], [$order->total_price, $order->paid]);
     }
 }

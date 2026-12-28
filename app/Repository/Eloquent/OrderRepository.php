@@ -175,9 +175,21 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
             abort(400, "Please add order content");
 
         // Prices are always set by the server, never taken from the request
-        foreach ($data['order_lines'] as &$line)
+        foreach ($data['order_lines'] as &$line) {
             unset($line['subtotal_price'], $line['total_price']);
+            if (isset($line['count']) && filter_var($line['count'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false)
+                abort(422, "The count must be a whole number of 1 or more");
+        }
         unset($line);
+
+        // A new order has no saved prices or discounts, so an id here would overwrite another record
+        foreach (['prices', 'discounts', 'addons'] as $field) {
+            foreach ($data[$field] ?? [] as $i => $row) {
+                unset($data[$field][$i]['id']);
+                foreach ($row['locales'] ?? [] as $j => $locale)
+                    unset($data[$field][$i]['locales'][$j]['id']);
+            }
+        }
 
         $this->validateCategoriesInBranch($data['order_lines']);
 

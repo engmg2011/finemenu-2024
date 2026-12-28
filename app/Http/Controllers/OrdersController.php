@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Constants\PermissionActions;
+use App\Constants\PermissionsConstants;
+use App\Constants\PermissionServices;
 use App\Constants\RolesConstants;
 use App\Http\Resources\DataResource;
+use App\Models\Branch;
 use App\Models\Business;
 use App\Models\Order;
 use App\Repository\OrderRepositoryInterface;
@@ -43,6 +47,8 @@ class OrdersController extends Controller
         $data['business_id'] = request()->route('businessId');
         $data['branch_id'] = request()->route('branchId');
         $business = Business::find($data['business_id']);
+        if (!$this->canManageOrders($data['branch_id']))
+            unset($data['prices'], $data['discounts'], $data['addons'], $data['paid']);
         if (isset($data['order_lines']) && is_array($data['order_lines'])) {
             for ($i = 0; $i < count($data['order_lines']); $i++) {
                 if (isset($data['order_lines'][$i]['reservation'])) {
@@ -54,6 +60,17 @@ class OrdersController extends Controller
             }
         }
         return \response()->json($this->orderRepository->create($data, $business));
+    }
+
+    /** Only staff of the branch may set the order's prices, discounts, addons and paid; the route alone doesn't prove it. */
+    private function canManageOrders($branchId): bool
+    {
+        $branch = Branch::find($branchId);
+        return $branch && auth('sanctum')->user()->hasAnyPermission([
+                PermissionsConstants::Business . '.' . $branch->business_id,
+                PermissionsConstants::Branch . '.' . $branch->id,
+                PermissionsConstants::Branch . '.' . $branch->id . '.' . PermissionServices::Orders . '.' . PermissionActions::Create,
+            ]);
     }
 
     /**
