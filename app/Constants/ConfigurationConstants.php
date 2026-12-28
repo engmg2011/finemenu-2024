@@ -6,6 +6,7 @@ class ConfigurationConstants
 {
     const TIMEZONE = "timezone" ;
     const RESERVATIONS_MARGIN = "RESERVATIONS_MARGIN" ;
+    const HOTEL_WEEKEND_NIGHTS = "HOTEL_WEEKEND_NIGHTS" ; // days of week, 0 = Sunday, e.g. "4,5"
 
     const QR_ONESIGNAL_APP_ID = 'QR_ONESIGNAL_APP_ID';
     const QR_ONESIGNAL_REST_API_KEY = 'QR_ONESIGNAL_REST_API_KEY';

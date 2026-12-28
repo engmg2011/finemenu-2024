@@ -90,18 +90,19 @@ class InvoicesController extends Controller
             $invoice->business_id, $invoice->branch_id);
         if ($invoice->type === PaymentConstants::INVOICE_DEBIT && $invoice->order_id)
             Order::find($invoice->order_id)?->syncRefundFromInvoices();
-        app(ReservationRepository::class)->setReservationInvoicesCashedData($reservation_id);
+        if ($reservation_id)
+            app(ReservationRepository::class)->setReservationInvoicesCashedData($reservation_id);
         return \response()->json($deleted);
     }
 
     public function showInvoice($referenceId)
     {
-        return view('invoice', $this->invoiceViewData($referenceId));
+        return $this->invoiceView($referenceId);
     }
 
     public function download($referenceId){
 
-        $html = view('invoice', $this->invoiceViewData($referenceId))->render();
+        $html = $this->invoiceView($referenceId)->render();
 
         $Arabic = new Arabic();
 
@@ -117,6 +118,12 @@ class InvoicesController extends Controller
             ->download('invoice.pdf',array('Attachment'=>0));
     }
 
+    private function invoiceView($referenceId)
+    {
+        $data = $this->invoiceViewData($referenceId);
+        return view($data['invoice']->reservation ? 'invoice' : 'order-invoice', $data);
+    }
+
     private function invoiceViewData($referenceId): array
     {
         App::setLocale(request('lang', 'en'));
@@ -129,6 +136,9 @@ class InvoicesController extends Controller
         $paymentHint = $paymentHintSetting ? (___($paymentHintSetting, App::getLocale())["description"] ?? null) : null;
         if (!$invoice->description)
             $invoice->description = $paymentHint;
+
+        if (!$invoice->reservation)
+            return compact('invoice');
 
         $reservation = $invoice['reservation'];
         $reservable = $invoice['reservation']['data']['reservable'];

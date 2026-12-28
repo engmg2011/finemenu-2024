@@ -3,6 +3,7 @@
 namespace App\Repository\Eloquent;
 
 use App\Constants\AuditServices;
+use App\Constants\BusinessTypes;
 use App\Constants\PaymentConstants;
 use App\Models\Business;
 use App\Models\Invoice;
@@ -13,6 +14,7 @@ use App\Repository\InvoiceRepositoryInterface;
 use App\Services\AuditService;
 use App\Services\Export\ExcelExportService;
 use App\Services\Export\Reports\InvoicesExport;
+use App\Services\HotelBookingService;
 use App\Services\PaymentProviders\Hesabe;
 use App\Services\PaymentProviders\PaymentService;
 use Carbon\Carbon;
@@ -105,7 +107,10 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
         if (isset($data['status']) && $data['status'] != $invoice->status) {
             $data['status_changed_at'] = now();
             if ($data['status'] === PaymentConstants::INVOICE_PAID) {
-                Reservation::find($invoice->reservation_id)->update(['status' => PaymentConstants::RESERVATION_COMPLETED]);
+                Reservation::find($invoice->reservation_id)?->update(['status' => PaymentConstants::RESERVATION_COMPLETED]);
+                if ($invoice->order_id && $invoice->type === PaymentConstants::INVOICE_CREDIT
+                    && $invoice->business?->type === BusinessTypes::HOTEL)
+                    app(HotelBookingService::class)->completeReservations($invoice->order_id);
             }
         }
 //        app('App\Repository\Eloquent\ReservationRepository')->setReservationCashedData($invoice->reservation_id);

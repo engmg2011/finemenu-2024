@@ -77,6 +77,10 @@ class Order extends Model
             if ($order->coupon_code_id && $order->wasChanged('paid') && $order->paid) {
                 app(\App\Repository\CouponRepositoryInterface::class)->confirmRedemption($order->id);
             }
+            if ($order->wasChanged('paid') && $order->paid
+                && $order->orderable?->business?->type === \App\Constants\BusinessTypes::HOTEL) {
+                app(\App\Services\HotelBookingService::class)->completeReservations($order->id);
+            }
         });
     }
     protected $casts = [
