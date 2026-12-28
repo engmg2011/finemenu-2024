@@ -55,7 +55,8 @@ class PriceRepository extends BaseRepository implements PriceRepositoryInterface
             $price['priceable_type'] = get_class($model);
             $price['user_id'] = auth('sanctum')->user()->id;
 
-            if (isset($price['id']) && $price['id'])
+            // A price id of another record is ignored: that price stays untouched and the model gets a new one
+            if (!empty($price['id']) && $this->model->where(array_only($price, ['id', 'priceable_id', 'priceable_type']))->exists())
                 $this->update($price['id'], $price);
             else
                 $this->create($price);
