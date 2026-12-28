@@ -280,7 +280,7 @@ class OrderLineRepository extends BaseRepository implements OrderLineRepositoryI
             }
         }
         if (!isset($price)) {
-            $price = $this->getItemPrice($orderLine['item_id'], $orderLine['price_id']);
+            $price = $this->getItemPrice($orderLine['item_id'], $orderLine['price_id'] ?? null);
             if (isset($orderLine['count']) && $orderLine['count'] > 1) {
                 $price = $price * $orderLine['count'];
             }
