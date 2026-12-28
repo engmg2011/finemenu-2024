@@ -49,16 +49,25 @@ class InvoicesController extends Controller
         return DataResource::collection($this->repository->list($conditions));
     }
 
-    public function show($id)
+    public function show()
     {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        $this->branchInvoice($id);
         return \response()->json($this->repository->get($id));
     }
 
-    public function showForInvoiceOwner($id)
+    /** The invoice, only if it belongs to the branch in the URL. */
+    private function branchInvoice($id): Invoice
     {
-        if( Invoice::find($id)->invoice_for_id !==  auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
-        }
+        return Invoice::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
+    }
+
+    public function showForInvoiceOwner()
+    {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        Invoice::where('invoice_for_id', auth('sanctum')->id())->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 
@@ -77,13 +86,15 @@ class InvoicesController extends Controller
 
     public function update(Request $request)
     {
-        return \response()->json($this->repository->update(\request()->route('id'), $request->all()));
+        $id = \request()->route('id');
+        $this->branchInvoice($id);
+        return \response()->json($this->repository->update($id, $request->all()));
     }
 
 
     public function destroy($businessId, $branchId, $id)
     {
-        $invoice = Invoice::find($id);
+        $invoice = $this->branchInvoice($id);
         $reservation_id = $invoice->reservation_id;
         $deleted = $this->repository->delete($id);
         AuditService::log(AuditServices::Invoices, $id,"Deleted invoice " . $invoice->id,

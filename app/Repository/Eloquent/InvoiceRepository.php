@@ -92,6 +92,9 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
         $user = User::find($userId);
         $invoice = $this->model->findOrFail($id);
 
+        // An invoice stays in its business and branch, and keeps its reference
+        unset($data['business_id'], $data['branch_id']);
+        $data['reference_id'] = $invoice->reference_id;
 
         if (isset($data['status']) && $data['status'] === PaymentConstants::INVOICE_PAID && $invoice->status !== PaymentConstants::INVOICE_PAID)
             $data['paid_at'] = now();
@@ -137,9 +140,11 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
 
             $invoiceData['invoice_for_id'] = $reservation->reserved_for_id;
 
-            if (isset($invoice['id']) && $invoice['id'])
+            if (isset($invoice['id']) && $invoice['id']) {
+                // The id comes from the request: only invoices of this booking can be changed with it
+                Invoice::where('reservation_id', $reservation->id)->findOrFail($invoice['id']);
                 $this->update($invoice['id'], $invoiceData);
-            else
+            } else
                 $this->create($invoiceData);
         }
     }
