@@ -14,9 +14,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
-/** Opening one order, booking or invoice returns the one in the URL, only to its customer or to staff of its branch. */
+/** One order, booking or invoice is the one in the URL, only for its customer or for staff of its branch. */
 class SingleRecordTest extends TestCase
 {
     use RefreshDatabase;
@@ -59,7 +60,7 @@ class SingleRecordTest extends TestCase
         $order = Order::create(['user_id' => $customer->id, 'orderable_type' => Branch::class, 'orderable_id' => $branch->id]);
         $reservation = Reservation::create($owned + ['from' => now(), 'to' => now()->addDay(), 'reservable_type' => Item::class,
                 'reservable_id' => $item->id, 'reserved_for_id' => $customer->id, 'reserved_by_id' => $customer->id,
-                'order_id' => $order->id, 'status' => 'pending']);
+                'order_id' => $order->id, 'status' => 'pending', 'data' => []]);
         $invoice = Invoice::create($owned + ['amount' => 1, 'reference_id' => "R$order->id", 'type' => 'credit', 'status' => 'pending',
                 'invoice_for_id' => $customer->id, 'reservation_id' => $reservation->id]);
         return ['orders' => $order->id, 'reservations' => $reservation->id, 'invoices' => $invoice->id];
@@ -102,5 +103,51 @@ class SingleRecordTest extends TestCase
         // another business's branch under the staff's own business
         $url = "/api/business/{$this->branch->business_id}/branches/{$this->otherBusinessBranch->id}/orders/{$foreign[1]['orders']}";
         $this->getJson($url)->assertNotFound();
+    }
+
+    /** A booking with its invoice, and invoices staff of the branch must not reach. */
+    private function ownAndForeign(): array
+    {
+        $guest = $this->user('guest');
+        Sanctum::actingAs($this->staff);
+        return [$this->records($guest, $this->branch), [$this->records($guest, $this->otherBranch)['invoices'],
+            $this->records($guest, $this->otherBusinessBranch)['invoices']]];
+    }
+
+    public function test_staff_change_and_delete_only_invoices_of_the_branch(): void
+    {
+        [$own, $foreign] = $this->ownAndForeign();
+        foreach ($foreign as $id) {
+            $this->postJson($this->url("invoices/$id", ''), ['status' => 'paid', 'amount' => 0])->assertNotFound();
+            $this->postJson($this->url("invoices/$id/delete", ''))->assertNotFound();
+            $this->assertEquals(['pending', 1], [Invoice::find($id)->status, Invoice::find($id)->amount]);
+        }
+
+        $reference = Invoice::find($own['invoices'])->reference_id;
+        $this->postJson($this->url("invoices/$own[invoices]", ''), ['status' => 'paid', 'amount' => 5, 'payment_type' => 'online',
+            'reference_id' => 'X', 'business_id' => $this->otherBusinessBranch->business_id, 'branch_id' => $this->otherBusinessBranch->id])
+            ->assertOk()->assertJson(['status' => 'paid', 'amount' => 5, 'reference_id' => $reference,
+                'business_id' => $this->branch->business_id, 'branch_id' => $this->branch->id]);
+        $this->postJson($this->url("invoices/$own[invoices]/delete", ''))->assertOk();
+        $this->assertNull(Invoice::find($own['invoices']));
+    }
+
+    public function test_a_booking_changes_only_its_own_invoices(): void
+    {
+        [$own, $foreign] = $this->ownAndForeign();
+        $branch = "branch.{$this->branch->id}";
+        foreach ([$branch, "$branch.reservations.create", "$branch.reservations.update", "$branch.invoices.create"] as $permission) {
+            Permission::findOrCreate($permission, 'web');
+            $this->staff->givePermissionTo($permission);
+        }
+        $sameBranch = $this->records($this->user('other'), $this->branch)['invoices'];
+        $url = $this->url("reservations/$own[reservations]", '');
+        foreach ([...$foreign, $sameBranch] as $id) {
+            $this->postJson($url, ['invoices' => [['id' => $id, 'status' => 'paid', 'amount' => 0]]])->assertNotFound();
+            $this->assertEquals(['pending', 1], [Invoice::find($id)->status, Invoice::find($id)->amount]);
+        }
+        $this->postJson($url, ['invoices' => [['id' => $own['invoices'], 'amount' => 7], ['amount' => 2, 'type' => 'credit',
+            'status' => 'pending', 'payment_type' => 'cash']]])->assertOk();
+        $this->assertEquals([7, 2], Invoice::where('reservation_id', $own['reservations'])->orderBy('id')->pluck('amount')->all());
     }
 }
