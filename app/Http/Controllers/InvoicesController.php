@@ -54,9 +54,14 @@ class InvoicesController extends Controller
     {
         // Route params are passed by position, so a `$id` argument received the businessId
         $id = request()->route('id');
-        // Only invoices of the branch in the URL
-        Invoice::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
+        $this->branchInvoice($id);
         return \response()->json($this->repository->get($id));
+    }
+
+    /** The invoice, only if it belongs to the branch in the URL. */
+    private function branchInvoice($id): Invoice
+    {
+        return Invoice::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
     }
 
     public function showForInvoiceOwner()
@@ -82,13 +87,15 @@ class InvoicesController extends Controller
 
     public function update(Request $request)
     {
-        return \response()->json($this->repository->update(\request()->route('id'), $request->all()));
+        $id = \request()->route('id');
+        $this->branchInvoice($id);
+        return \response()->json($this->repository->update($id, $request->all()));
     }
 
 
     public function destroy($businessId, $branchId, $id)
     {
-        $invoice = Invoice::find($id);
+        $invoice = $this->branchInvoice($id);
         $reservation_id = $invoice->reservation_id;
         $deleted = $this->repository->delete($id);
         AuditService::log(AuditServices::Invoices, $id,"Deleted invoice " . $invoice->id,

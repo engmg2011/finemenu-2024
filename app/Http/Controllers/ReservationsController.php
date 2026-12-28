@@ -71,6 +71,8 @@ class ReservationsController extends Controller
     public function show()
     {
         $id = \request()->route('id');
+        // Only bookings of the branch in the URL
+        Reservation::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 
