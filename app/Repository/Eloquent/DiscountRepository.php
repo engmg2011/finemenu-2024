@@ -59,7 +59,8 @@ class DiscountRepository extends BaseRepository implements DiscountRepositoryInt
             $discount['discountable_id'] = $model['id'];
             $discount['discountable_type'] = get_class($model);
             $discount['user_id'] = auth('sanctum')->user()->id;
-            if (isset($discount['id']) && $discount['id'])
+            // A discount id of another record is ignored: that discount stays untouched and the model gets a new one
+            if (!empty($discount['id']) && $this->model->where(array_only($discount, ['id', 'discountable_id', 'discountable_type']))->exists())
                 $this->updateModel($discount['id'], $discount);
             else
                 $this->createModel($discount);
