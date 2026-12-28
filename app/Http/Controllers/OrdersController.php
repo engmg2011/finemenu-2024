@@ -79,8 +79,13 @@ class OrdersController extends Controller
      * @param int $id
      * @return JsonResponse
      */
-    public function show($id)
+    public function show()
     {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        // Only orders of the branch in the URL
+        $branch = Branch::where('business_id', request()->route('businessId'))->findOrFail(request()->route('branchId'));
+        Order::where(['orderable_type' => Branch::class, 'orderable_id' => $branch->id])->findOrFail($id);
         return \response()->json($this->orderRepository->get($id));
     }
 
@@ -90,11 +95,11 @@ class OrdersController extends Controller
      * @param int $id
      * @return JsonResponse
      */
-    public function showForCreator($id)
+    public function showForCreator()
     {
-        if (Order::find($id)->user_id !== auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
-        }
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        Order::where('user_id', auth('sanctum')->id())->findOrFail($id);
         return \response()->json($this->orderRepository->get($id));
     }
 

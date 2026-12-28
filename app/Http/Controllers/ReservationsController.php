@@ -71,14 +71,16 @@ class ReservationsController extends Controller
     public function show()
     {
         $id = \request()->route('id');
+        // Only bookings of the branch in the URL
+        Reservation::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 
-    public function showForReservationOwner($id)
+    public function showForReservationOwner()
     {
-        if (Reservation::find($id)->reserved_for_id !== auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
-        }
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        Reservation::where('reserved_for_id', auth('sanctum')->id())->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 

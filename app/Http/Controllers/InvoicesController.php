@@ -49,16 +49,20 @@ class InvoicesController extends Controller
         return DataResource::collection($this->repository->list($conditions));
     }
 
-    public function show($id)
+    public function show()
     {
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        // Only invoices of the branch in the URL
+        Invoice::where(['business_id' => request()->route('businessId'), 'branch_id' => request()->route('branchId')])->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 
-    public function showForInvoiceOwner($id)
+    public function showForInvoiceOwner()
     {
-        if( Invoice::find($id)->invoice_for_id !==  auth('sanctum')->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
-        }
+        // Route params are passed by position, so a `$id` argument received the businessId
+        $id = request()->route('id');
+        Invoice::where('invoice_for_id', auth('sanctum')->id())->findOrFail($id);
         return \response()->json($this->repository->get($id));
     }
 
