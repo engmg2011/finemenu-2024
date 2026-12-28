@@ -49,7 +49,7 @@ class OrdersController extends Controller
         $data['branch_id'] = request()->route('branchId');
         $business = Business::find($data['business_id']);
         if (!$this->canManageOrders($data['branch_id']))
-            unset($data['prices'], $data['discounts'], $data['addons'], $data['paid'], $data['status']);
+            unset($data['prices'], $data['discounts'], $data['addons'], $data['locales'], $data['paid'], $data['status']);
         if (isset($data['order_lines']) && is_array($data['order_lines'])) {
             for ($i = 0; $i < count($data['order_lines']); $i++) {
                 if (isset($data['order_lines'][$i]['reservation'])) {
@@ -63,7 +63,7 @@ class OrdersController extends Controller
         return \response()->json($this->orderRepository->create($data, $business));
     }
 
-    /** Only staff of the branch may set the order's prices, discounts, addons, paid and status; the route alone doesn't prove it. */
+    /** Only staff of the branch may set the order's prices, discounts, addons, locales, paid and status; the route alone doesn't prove it. */
     private function canManageOrders($branchId): bool
     {
         $branch = Branch::find($branchId);

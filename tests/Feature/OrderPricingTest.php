@@ -190,8 +190,17 @@ class OrderPricingTest extends TestCase
             'locales' => [['id' => $locale->id, 'name' => 'Order text', 'locale' => 'en']]])
             ->assertOk();
         $this->assertSame($before, [$price->fresh()->toArray(), $discount->fresh()->toArray(), $locale->fresh()->toArray()]);
-        // The order still gets its own text
-        $this->assertSame(1, Locales::where(['name' => 'Order text', 'localizable_type' => Order::class])->count());
+        // Only staff can give the order its own text
+        $this->assertSame($staff ? 1 : 0, Locales::where(['name' => 'Order text', 'localizable_type' => Order::class])->count());
+    }
+
+    public function test_customer_can_not_attach_text_to_another_record(): void
+    {
+        $item = $this->item();
+        $before = Locales::count();
+        $this->postOrder(['order_lines' => [$this->pricedLine($item)], 'locales' => [['name' => 'Hacked', 'locale' => 'en',
+            'localizable_id' => $item->id, 'localizable_type' => Item::class]]])->assertOk();
+        $this->assertSame([$before, 0], [Locales::count(), $item->locales()->count()]);
     }
 
     public static function bothCallers(): array
