@@ -96,6 +96,8 @@ class MediaAction
             }
         }
         $mediaSrc = parse_url($data['src'])['path'];
+        // New media always belongs to this model, whatever owner the request sends
+        unset($data['mediable_type'], $data['mediable_id']);
         $processedData = $this->process($data + ['src' => $mediaSrc, 'type' => 'image']
             + MediaAction::relationMediaFields($mediable));
         $this->repository->updateOrCreate(
