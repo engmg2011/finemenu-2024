@@ -168,7 +168,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
             $item->itemable()->associate($itemable);
             $item->save();
         }
-        app(CachingService::class)->clearMenuCache($item->category_id);
+        DB::afterCommit(fn() => app(CachingService::class)->clearMenuCache($item->category_id));
         return Item::with(self::$modelRelations)->find($item->id);
     }
 
@@ -223,7 +223,7 @@ class ItemRepository extends BaseRepository implements ItemRepositoryInterface
             $model->itemable()->associate($itemable);
             $model->save();
         }
-        app(CachingService::class)->clearMenuCache($model->category_id);
+        DB::afterCommit(fn() => app(CachingService::class)->clearMenuCache($model->category_id));
         return $this->model->with(self::$modelRelations)->find($model->id);
     }
 
