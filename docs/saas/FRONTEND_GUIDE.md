@@ -233,6 +233,9 @@ trial / paid period ──► ends_at ──► grace (7 days) ──► suspend
 |---|---|---|
 | `timezone` | yes | Timezone (`Asia/Kuwait`) |
 | `RESERVATIONS_MARGIN` | yes | Seconds, 0–604800 |
+| `ALLOW_RESERVATION_MARGIN`, `is24Mode` | yes | `true` / `false`, returned as `"1"` / `"0"` |
+| `check_in_at`, `check_out_at` | yes | Time, 24-hour (`14:00`) |
+| `HOTEL_WEEKEND_NIGHTS` | yes | Days of the week, 0 = Sunday (`4,5`) |
 | `QR_ONESIGNAL_APP_ID`, `ORDERS_ONESIGNAL_APP_ID` | yes | String ≤ 64 |
 | `QR_ONESIGNAL_REST_API_KEY`, `QR_ONESIGNAL_USER_AUTH_KEY`, `ORDERS_ONESIGNAL_REST_API_KEY`, `ORDERS_ONESIGNAL_USER_AUTH_KEY` | no (secret, masked) | String ≤ 255 |
 

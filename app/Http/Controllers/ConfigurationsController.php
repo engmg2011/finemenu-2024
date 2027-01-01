@@ -76,7 +76,7 @@ class ConfigurationsController extends Controller
                 if ($value === null) {
                     $business->configurations()->where('key', $key)->delete();
                 } else {
-                    $business->setConfig($key, (string) $value);
+                    $business->setConfig($key, is_bool($value) ? (string) (int) $value : (string) $value); // false is "0"
                 }
             }
         });
