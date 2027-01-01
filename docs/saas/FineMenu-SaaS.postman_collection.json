@@ -1039,7 +1039,7 @@
     },
     {
       "name": "4. Business configuration",
-      "description": "Business settings stored as keys (`GET`/`POST business/{id}/config`).\n\n**Only these keys exist:**\n\n| key | who can read | value |\n|---|---|---|\n| `timezone` | everyone | a timezone, e.g. `Asia/Kuwait` |\n| `RESERVATIONS_MARGIN` | everyone | seconds, 0–604800 |\n| `QR_ONESIGNAL_APP_ID`, `ORDERS_ONESIGNAL_APP_ID` | everyone | string ≤ 64 |\n| `QR_ONESIGNAL_REST_API_KEY`, `QR_ONESIGNAL_USER_AUTH_KEY`, `ORDERS_ONESIGNAL_REST_API_KEY`, `ORDERS_ONESIGNAL_USER_AUTH_KEY` | staff with Settings → Read, **masked** (`********` + last 4) | string ≤ 255, encrypted |\n\nValues come back as strings.",
+      "description": "Business settings stored as keys (`GET`/`POST business/{id}/config`).\n\n**Only these keys exist:**\n\n| key | who can read | value |\n|---|---|---|\n| `timezone` | everyone | a timezone, e.g. `Asia/Kuwait` |\n| `RESERVATIONS_MARGIN` | everyone | seconds, 0–604800 |\n| `ALLOW_RESERVATION_MARGIN`, `is24Mode` | everyone | `true` / `false`, returned as `\"1\"` / `\"0\"` |\n| `check_in_at`, `check_out_at` | everyone | Time, 24-hour (`14:00`) |\n| `HOTEL_WEEKEND_NIGHTS` | everyone | Days of the week, 0 = Sunday (`4,5`) |\n| `QR_ONESIGNAL_APP_ID`, `ORDERS_ONESIGNAL_APP_ID` | everyone | string ≤ 64 |\n| `QR_ONESIGNAL_REST_API_KEY`, `QR_ONESIGNAL_USER_AUTH_KEY`, `ORDERS_ONESIGNAL_REST_API_KEY`, `ORDERS_ONESIGNAL_USER_AUTH_KEY` | staff with Settings → Read, **masked** (`********` + last 4) | string ≤ 255, encrypted |\n\nValues come back as strings.",
       "item": [
         {
           "name": "Get config (public / apps before login)",

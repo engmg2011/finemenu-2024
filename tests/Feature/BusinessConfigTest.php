@@ -134,6 +134,27 @@ class BusinessConfigTest extends TestCase
         $this->assertSame('Asia/Kuwait', $this->business->fresh()->getConfig(C::TIMEZONE));
     }
 
+    public function test_owner_saves_the_whole_settings_page(): void
+    {
+        $this->business->setConfig(C::QR_ONESIGNAL_USER_AUTH_KEY, self::SECRET);
+        Sanctum::actingAs($this->owner, [], 'sanctum');
+        $settings = [C::TIMEZONE => 'Asia/Kuwait', C::RESERVATIONS_MARGIN => 3600, C::CHECK_IN_AT => '14:00', C::CHECK_OUT_AT => '12:00',
+            C::IS_24_MODE => false, C::ALLOW_RESERVATION_MARGIN => true, C::QR_ONESIGNAL_APP_ID => 'e10f4b59-0d80-4eee-bc35-847c473a720d',
+            C::QR_ONESIGNAL_REST_API_KEY => '********CRET', C::QR_ONESIGNAL_USER_AUTH_KEY => '********CRET'];
+        $page = fn($settings) => ['model' => Business::class, 'configurations' =>
+            collect($settings)->map(fn($value, $key) => ['key' => $key, 'value' => $value])->values()->all()];
+        $saved = $this->postJson($this->url(), $page($settings))->assertOk()->collect()->pluck('value', 'key')->all();
+        $this->assertEquals(['RESERVATIONS_MARGIN' => '3600', 'is24Mode' => '0', 'ALLOW_RESERVATION_MARGIN' => '1'] + $settings, $saved);
+        $this->assertSame('0', $saved['is24Mode']);
+        $this->assertSame(self::SECRET, $this->business->fresh()->getConfig(C::QR_ONESIGNAL_REST_API_KEY));
+
+        // the page sends back what it got
+        $this->assertEquals($saved, $this->postJson($this->url(), $page($saved))->assertOk()->collect()->pluck('value', 'key')->all());
+
+        foreach ([C::CHECK_IN_AT => '25:00', C::CHECK_OUT_AT => 'noon', C::IS_24_MODE => 'maybe', C::ALLOW_RESERVATION_MARGIN => 5] as $key => $value)
+            $this->postJson($this->url(), $page([$key => $value]))->assertStatus(422)->assertJsonValidationErrors('configurations.0.value');
+    }
+
     public function test_hotel_weekend_nights_are_days_of_the_week(): void
     {
         Sanctum::actingAs($this->owner, [], 'sanctum');
