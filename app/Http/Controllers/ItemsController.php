@@ -9,6 +9,7 @@ use App\Repository\ItemRepositoryInterface;
 use App\Services\QrService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use function response;
 
@@ -53,7 +54,7 @@ class ItemsController extends Controller
         $this->setUtcDates($data, $businessId);
         if (isset($data['similar_ids']) && is_array($data['similar_ids']) && count($data['similar_ids']) > 0)
             $this->repository->validateSimilarItems($data['menu_id']);
-        return response()->json($this->repository->create($data));
+        return response()->json(DB::transaction(fn() => $this->repository->create($data)));
     }
 
     /**
@@ -81,7 +82,7 @@ class ItemsController extends Controller
         if (isset($data['similar_ids']) && is_array($data['similar_ids']) && count($data['similar_ids']) > 0) {
             $this->repository->validateSimilarItems($data['similar_ids']);
         }
-        return response()->json($this->repository->updateModel($id, $request->all()));
+        return response()->json(DB::transaction(fn() => $this->repository->updateModel($id, $request->all())));
     }
 
     /**

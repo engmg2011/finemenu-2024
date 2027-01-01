@@ -37,8 +37,28 @@ class PriceRepository extends BaseRepository implements PriceRepositoryInterface
     {
         $model = tap($this->model->findOrFail($id))
             ->update($this->process($data));
-        $this->localeRepository->setLocales($model, $data['locales']);
+        $this->localeRepository->setLocales($model, $this->matchTexts($model, $data['locales']));
         return $model;
+    }
+
+    /**
+     * A price has one text per language: a text sent without its id replaces the saved one in
+     * the same language (and any copies of it) instead of being added next to it.
+     */
+    private function matchTexts(Model $price, array $locales): array
+    {
+        $saved = $price->locales()->orderBy('id')->get();
+        $sentIds = array_filter(array_column($locales, 'id'));
+        foreach ($locales as &$locale) {
+            if (!empty($locale['id']))
+                continue;
+            $same = $saved->whereNotIn('id', $sentIds)->where('locale', $locale['locale'] ?? app()->getLocale());
+            if (!$text = $same->pop())
+                continue;
+            $price->locales()->whereKey($same->modelKeys())->delete();
+            $locale = ['id' => $text->id] + $locale + ['name' => $text->name, 'description' => $text->description];
+        }
+        return $locales;
     }
 
     public function setPrices(&$model, $prices, bool $create = false)

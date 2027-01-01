@@ -53,15 +53,17 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
     }
 
     /**
-     * A text id of another record is ignored: its text stays untouched and the model gets a new one.
+     * A text with an id updates that text, one without an id is created.
+     * An id that isn't a text of this model is refused (400) before anything is saved.
      *
      * @param $model // The localizable model
      * @param $locales // The locales data
      */
     public function setLocales($model, $locales)
     {
+        $this->checkIdsBelongToModel($locales, $model);
         foreach ($locales as &$locale) {
-            if (!isset($locale['id']) || !$this->belongsToModel($locale['id'], $model))
+            if (empty($locale['id']))
                 $this->createLocale($model, [$locale]);
             else
                 // Be noted that locale id sent in locale not model
@@ -75,10 +77,15 @@ class LocaleRepository extends BaseRepository implements LocaleRepositoryInterfa
         }
     }
 
-    private function belongsToModel($localeId, $model): bool
+    private function checkIdsBelongToModel($locales, $model): void
     {
-        return $this->model->where(['id' => $localeId, 'localizable_type' => get_class($model),
-            'localizable_id' => $model->id])->exists();
+        $ids = array_filter(array_column($locales, 'id'));
+        if (!$ids)
+            return;
+        $own = $this->model->where(['localizable_type' => get_class($model), 'localizable_id' => $model->id])
+            ->whereIn('id', $ids)->pluck('id')->all();
+        if ($wrong = array_diff($ids, $own))
+            abort(400, "Wrong Data, these locale ids don't belong to this record: " . implode(', ', $wrong));
     }
 
     public function deleteEntityLocales($model)

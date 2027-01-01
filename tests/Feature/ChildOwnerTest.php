@@ -65,7 +65,7 @@ class ChildOwnerTest extends TestCase
     {
         $before = $this->saved($this->foreign);
         $this->save([
-            'prices' => [['price' => 1] + $this->foreign->prices()->with('locales')->sole()->toArray()],
+            'prices' => [['price' => 1, 'locales' => [['name' => 'Large', 'locale' => 'en']]] + $this->foreign->prices()->sole()->toArray()],
             'discounts' => [['amount' => 99] + $this->foreign->discounts()->with('locales')->sole()->toArray()],
         ]);
         $this->assertSame($before, $this->saved($this->foreign));

@@ -168,6 +168,8 @@ Send only what changes. To change a price, send its `id`; a price without an `id
 
 A price with an `id` must include `locales`, even if empty. Without it the server answers `500`.
 
+A text in `locales` with an `id` updates that text. Without an `id`, it replaces the price's text in the same language, or is added if there is none. An `id` that belongs to another record answers `400`, and nothing is saved.
+
 New prices don't affect nights that are already booked.
 
 ### Holiday prices

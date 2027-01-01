@@ -16,6 +16,7 @@ use App\Repository\Eloquent\LocaleRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /** Saved texts (locales) always belong to the record being saved. Needs the MySQL "testing" database. */
@@ -57,6 +58,16 @@ class TextOwnerTest extends TestCase
             $this->foreign->locales()->get()->map(fn($text) => $text->getAttributes())->all());
     }
 
+    private function assertWrongData(callable $save): void
+    {
+        try {
+            $save();
+            $this->fail('A text id of another record was accepted');
+        } catch (HttpException $e) {
+            $this->assertSame(400, $e->getStatusCode());
+        }
+    }
+
     private function aimedAtForeign(string $name): array
     {
         return ['name' => $name, 'locale' => 'en', 'localizable_id' => $this->foreign->id, 'localizable_type' => Item::class];
@@ -85,10 +96,16 @@ class TextOwnerTest extends TestCase
 
     public function test_saving_an_item_can_not_take_or_rename_the_text_of_another(): void
     {
-        app(ItemRepository::class)->updateModel($this->item->id, ['locales' => [
-            ['id' => $this->foreignText->id, 'name' => 'Taken', 'locale' => 'en'], $this->aimedAtForeign('New')]]);
+        // the wrong id is last, and still nothing is saved
+        $this->assertWrongData(fn() => app(ItemRepository::class)->updateModel($this->item->id, ['locales' => [
+            $this->aimedAtForeign('New'), ['id' => $this->foreignText->id, 'name' => 'Taken', 'locale' => 'en']]]));
         $this->assertForeignTextUntouched();
-        $this->assertSame(['Taken', 'New'], $this->item->locales()->orderBy('id')->pluck('name')->all());
+        $this->assertSame(0, $this->item->locales()->count());
+
+        // without an id it is a new text of this item
+        app(ItemRepository::class)->updateModel($this->item->id, ['locales' => [$this->aimedAtForeign('New')]]);
+        $this->assertForeignTextUntouched();
+        $this->assertSame(['New'], $this->item->locales()->pluck('name')->all());
     }
 
     public function test_the_same_id_of_another_type_of_record_is_not_its_own(): void
@@ -96,7 +113,7 @@ class TextOwnerTest extends TestCase
         $price = Price::create(['price' => 1, 'user_id' => $this->user->id, 'priceable_id' => $this->item->id, 'priceable_type' => Item::class]);
         $price->forceFill(['id' => $this->foreign->id + 1000])->save();
         Locales::whereKey($this->foreignText->id)->update(['localizable_id' => $price->id]);
-        app(LocaleRepository::class)->setLocales($price, [['id' => $this->foreignText->id, 'name' => 'Taken']]);
+        $this->assertWrongData(fn() => app(LocaleRepository::class)->setLocales($price, [['id' => $this->foreignText->id, 'name' => 'Taken']]));
         $this->assertSame('Burger', $this->foreignText->fresh()->name);
     }
 
