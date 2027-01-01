@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Constants\BusinessTypes;
 use App\Constants\PermissionActions;
 use App\Constants\PermissionServices;
 use App\Http\Resources\DataResource;
 use App\Models\Business;
 use App\Models\Reservation;
 use App\Repository\ReservationRepositoryInterface;
+use App\Services\HotelBookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -56,6 +58,12 @@ class ReservationsController extends Controller
             'to' => 'required|date|after_or_equal:from',
         ]);
         $data = $request->all();
+        $business = Business::findOrFail($businessId);
+        if ($business->type === BusinessTypes::HOTEL) {
+            if (!app(HotelBookingService::class)->isFree($data, $business, $branchId))
+                abort(400, "Not available, please choose different dates or try again later");
+            return \response()->json(true);
+        }
         $this->repository->checkAllowedReservationUnits($data, $businessId, $branchId);
         return \response()->json(true);
     }

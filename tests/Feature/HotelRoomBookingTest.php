@@ -51,12 +51,13 @@ class HotelRoomBookingTest extends TestCase
         $this->createBusiness('hotel');
     }
 
-    private function createBusiness(string $type): void
+    private function createBusiness(string $type, ?string $slug = null): void
     {
-        $this->business = Business::create(['name' => $type, 'slug' => $type, 'type' => $type, 'user_id' => $this->user->id]);
+        $slug ??= $type;
+        $this->business = Business::create(['name' => $type, 'slug' => $slug, 'type' => $type, 'user_id' => $this->user->id]);
         $this->business->setConfig(ConfigurationConstants::TIMEZONE, 'Asia/Kuwait');
-        $this->menu = Menu::create(['slug' => $type, 'business_id' => $this->business->id, 'user_id' => $this->user->id]);
-        $this->branch = Branch::create(['slug' => $type, 'business_id' => $this->business->id, 'menu_id' => $this->menu->id]);
+        $this->menu = Menu::create(['slug' => $slug, 'business_id' => $this->business->id, 'user_id' => $this->user->id]);
+        $this->branch = Branch::create(['slug' => $slug, 'business_id' => $this->business->id, 'menu_id' => $this->menu->id]);
         $this->branch->locales()->create(['name' => 'Main branch', 'locale' => 'en']);
     }
 
@@ -411,11 +412,118 @@ class HotelRoomBookingTest extends TestCase
             $this->line($room, '2027-01-06', '2027-01-09'));
     }
 
-    private function service(float $price): Item
+    private function service(float $price, array $itemable = []): Item
     {
         $category = Category::create(['user_id' => $this->user->id, 'menu_id' => $this->menu->id,
             'business_id' => $this->business->id, 'type' => 'service']);
-        return app(ItemRepository::class)->create(['category_id' => $category->id, 'prices' => [['price' => $price]]]);
+        return app(ItemRepository::class)->create(['category_id' => $category->id, 'itemable' => $itemable, 'prices' => [['price' => $price]]]);
+    }
+
+    private function orderService(Item $service, string $from, array $line = [])
+    {
+        return $this->order($line + ['item_id' => $service->id, 'price_id' => $service->prices[0]->id,
+                'reservation' => ['from' => "2027-01-06 $from:00", 'to' => '2027-01-06 23:00:00']]);
+    }
+
+    private function check(Item $item, string $from, string $to, array $data = [])
+    {
+        return $this->postJson($this->url('reservations/check'), ['reservable_id' => $item->id, 'from' => $from, 'to' => $to] + $data);
+    }
+
+    private function checkService(Item $service, string $from): int
+    {
+        return $this->check($service, "2027-01-06 $from:00", '2027-01-06 23:00:00')->status();
+    }
+
+    public function test_check_follows_the_rules_of_a_stay(): void
+    {
+        $room = $this->item(['units' => 2]);
+        $this->check($room, '2027-01-06 14:00:00', '2027-01-08 12:00:00')->assertOk()->assertExactJson([true]);
+        $this->order($this->line($room, '2027-01-06', '2027-01-08', ['unit' => 1]))->assertOk();
+        $this->check($room, '2027-01-06 14:00:00', '2027-01-08 12:00:00')->assertOk();
+        $this->check($room, '2027-01-06 14:00:00', '2027-01-08 12:00:00', ['unit' => 1])->assertStatus(400);
+        $this->order($this->line($room, '2027-01-06', '2027-01-08'))->assertOk();
+        $this->check($room, '2027-01-07 14:00:00', '2027-01-09 12:00:00')->assertStatus(400);
+        $this->check($room, '2027-01-08 14:00:00', '2027-01-09 12:00:00')->assertOk(); // the checkout day
+        $this->check($room, '2027-01-01 14:00:00', '2027-01-03 12:00:00')->assertStatus(422);
+
+        $this->createBusiness('hotel', 'second');
+        $this->check($room, '2027-01-20 14:00:00', '2027-01-21 12:00:00')->assertNotFound();
+    }
+
+    public function test_a_service_is_limited_only_with_both_a_limit_and_a_duration(): void
+    {
+        foreach ([[], ['max_bookings' => 1], ['duration' => 60], ['max_bookings' => 0, 'duration' => 60]] as $itemable) {
+            $service = $this->service(5, $itemable);
+            foreach ([1, 2, 3] as $ignored) {
+                $this->assertSame(200, $this->checkService($service, '10:00'));
+                $this->orderService($service, '10:00')->assertOk();
+            }
+            $this->order(['item_id' => $service->id, 'price_id' => $service->prices[0]->id, 'count' => 2])->assertOk();
+        }
+    }
+
+    public function test_a_limited_service_is_refused_when_its_places_are_taken(): void
+    {
+        $service = $this->service(5, ['max_bookings' => 2, 'duration' => 60]);
+        $id = $this->orderService($service, '10:00')->assertOk()->json('id');
+        // 10:00 in Kuwait for an hour, whatever end the app sends
+        $this->assertSame(['2027-01-06 07:00:00', '2027-01-06 08:00:00'],
+            array_values(Reservation::where('order_id', $id)->sole()->only(['from', 'to'])));
+        $this->orderService($service, '10:30')->assertOk();
+
+        foreach (['10:00', '10:45', '09:45'] as $full) {
+            $this->assertSame(400, $this->checkService($service, $full));
+            $this->orderService($service, $full)->assertStatus(400);
+        }
+        foreach (['09:30', '11:00'] as $free) {
+            $this->assertSame(200, $this->checkService($service, $free));
+            $this->orderService($service, $free)->assertOk();
+        }
+        $this->assertSame(4, Reservation::count());
+        $this->assertSame(4, Order::count());
+    }
+
+    public function test_bookings_that_do_not_overlap_each_other_use_one_place(): void
+    {
+        $service = $this->service(5, ['max_bookings' => 2, 'duration' => 60]);
+        foreach (['09:30', '10:30', '10:00'] as $from) // the last one overlaps both, but never more than one at once
+            $this->orderService($service, $from)->assertOk();
+        $this->orderService($service, '10:15')->assertStatus(400);
+    }
+
+    public function test_a_limited_service_needs_a_time_and_one_booking_per_line(): void
+    {
+        $service = $this->service(5, ['max_bookings' => 2, 'duration' => 60]);
+        $this->order(['item_id' => $service->id, 'price_id' => $service->prices[0]->id])->assertStatus(422);
+        $this->orderService($service, '10:00', ['count' => 2])->assertStatus(422);
+        $line = ['item_id' => $service->id, 'price_id' => $service->prices[0]->id,
+            'reservation' => ['from' => '2027-01-06 10:00:00', 'to' => '2027-01-06 11:00:00']];
+        $this->order($line, $line, $line)->assertStatus(400);
+        $this->assertSame([0, 0], [Order::count(), Reservation::count()]);
+        $this->order($line, $line)->assertOk();
+    }
+
+    public function test_staff_changes_respect_the_service_limit(): void
+    {
+        $service = $this->service(5, ['max_bookings' => 1, 'duration' => 60]);
+        $booking = fn($from) => Reservation::where('order_id', $this->orderService($service, $from)->assertOk()->json('id'))->sole();
+        [$first, $second] = [$booking('10:00'), $booking('12:00')];
+        $move = fn($reservation, $from) => $this->postJson($this->staffUrl($reservation),
+            ['from' => "2027-01-06 $from:00", 'to' => '2027-01-06 23:00:00']);
+        $move($second, '10:30')->assertStatus(400);
+        $move($second, '12:30')->assertOk();
+        $this->assertSame('2027-01-06 10:30:00', $second->fresh()->to);
+
+        // a canceled booking frees its place, and needs a free one to be restored
+        $this->postJson($this->staffUrl($first), ['status' => 'canceled'])->assertOk();
+        $third = $booking('10:00');
+        $this->postJson($this->staffUrl($first), ['status' => 'pending'])->assertStatus(400);
+
+        // a booking that has its place keeps it when the service changes
+        app(ItemRepository::class)->updateModel($service->id, ['itemable' => ['duration' => 600]]);
+        $this->assertSame([1, 600], array_values($service->fresh()->itemable->only(['max_bookings', 'duration'])));
+        $this->postJson($this->staffUrl($third), ['status' => 'completed'])->assertOk();
     }
 
     private function mealOrder(): Invoice

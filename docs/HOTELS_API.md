@@ -151,6 +151,21 @@ POST /api/business/{businessId}/items
 | `bedrooms`, `max_guests` | Optional, for display. The number of guests isn't checked when booking |
 | `featuresData` | Optional features, in the same format as other items |
 
+### Limit a service
+
+By default a service can be booked any number of times. To limit it, send both fields in `itemable` when you create or update the service:
+
+```json
+{ "itemable": { "max_bookings": 2, "duration": 60 } }
+```
+
+| `itemable` field | Notes |
+|---|---|
+| `max_bookings` | How many bookings can run at the same time. `null` or `0` removes the limit |
+| `duration` | Length of one booking in minutes |
+
+If either one is missing, the service has no limit. A limited service must be ordered with a `reservation`, and each booking goes on its own line with a `count` of 1. The server sets `to` from the duration.
+
 ### Update a room
 
 ```
@@ -272,7 +287,29 @@ The quote doesn't include discounts or coupons, and it doesn't hold the room.
 | `404` | The item isn't a room of this branch, or it is hidden |
 | `422` | Dates are missing, check-out isn't at least one day after check-in, the check-in date has passed, or the stay is too long |
 
-**Don't use these older endpoints for hotel rooms:** `reservables/filter` never lists them, and `reservations/check` doesn't follow the hotel rules.
+**Don't use `reservables/filter` for hotel rooms:** it never lists them.
+
+### Check a room or a service
+
+```
+POST /api/webapp/business/{businessId}/branches/{branchId}/reservations/check
+Authorization: Bearer <guest token>
+```
+
+```json
+{ "reservable_id": 1, "from": "2027-01-27 14:00:00", "to": "2027-01-29 12:00:00" }
+```
+
+For a room, add `"unit": 2` to check one unit. `to` is required, but a limited service always ends after its `duration`.
+
+| Status | Meaning |
+|---|---|
+| `200` | `true`: it can be booked. Services without a limit, meals and products always answer this |
+| `400` | The room, the chosen unit or the service isn't free |
+| `404` | The item isn't in this branch, or it is hidden |
+| `422` | Dates are missing, or they aren't a valid stay for a room |
+
+The check doesn't hold the place.
 
 ## 3. Order (guest app)
 
@@ -304,7 +341,7 @@ A room, a cleaning visit and two meals in one order:
 
 | Field | Notes |
 |---|---|
-| `reservation` | Required for a room. Not used for meals and products |
+| `reservation` | Required for a room and for a limited service. Not used for meals and products |
 | `reservation.unit` | Optional. Without it the first free unit is assigned |
 | `price_id` | Required for services and meals. Ignored for rooms |
 | `count` | For services and meals. A room always counts as 1 |
@@ -329,9 +366,9 @@ A room, a cleaning visit and two meals in one order:
 
 | Status | Meaning |
 |---|---|
-| `400` | The room or the chosen unit isn't free |
+| `400` | The room, the chosen unit or the limited service isn't free |
 | `401` | Not signed in |
-| `422` | No dates for the room, a check-in date that has passed, more than one room, or a night without a price |
+| `422` | No dates for the room or limited service, a limited service with a `count` above 1, a check-in date that has passed, more than one room, or a night without a price |
 
 If an order is refused, nothing is saved.
 

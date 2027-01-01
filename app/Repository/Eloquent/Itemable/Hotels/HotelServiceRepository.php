@@ -31,7 +31,9 @@ class HotelServiceRepository extends BaseRepository implements HotelServiceRepos
                 abort(400, "Wrong Data");
             }
         }
-        return array_only($data, ['item_id','duration',"provider_employee_ids"]);
+        if (isset($data['max_bookings']))
+            $data['max_bookings'] = (int) $data['max_bookings'] > 0 ? (int) $data['max_bookings'] : null;
+        return array_only($data, ['item_id','duration',"provider_employee_ids", 'max_bookings']);
     }
 
     public function relations($model , array $data)
@@ -58,8 +60,10 @@ class HotelServiceRepository extends BaseRepository implements HotelServiceRepos
 
     public function set(array $data): Model
     {
-        if (isset($data['id']))
-            return $this->updateModel($data['id'], $data);
+        // the item decides which service is changed, not an id from the request
+        $id = $this->model->where('item_id', $data['item_id'])->max('id');
+        if ($id)
+            return $this->updateModel($id, $data);
         else
             return $this->create($data);
     }

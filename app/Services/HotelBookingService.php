@@ -7,11 +7,13 @@ use App\Constants\DiscountTypes;
 use App\Constants\PaymentConstants;
 use App\Constants\PriceDayTypes;
 use App\Events\UpdateReservation;
+use App\Models\Branch;
 use App\Models\Business;
 use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\Items\Hotel\HotelRoom;
+use App\Models\Items\Hotel\HotelService;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Reservation;
@@ -45,6 +47,15 @@ class HotelBookingService
     public function priceOrderLines(array &$orderLines, Business $business): void
     {
         $rooms = $this->lockRooms(array_column($orderLines, 'item_id'));
+        $services = $this->lockServices(array_column($orderLines, 'item_id'));
+        foreach ($orderLines as $orderLine) {
+            if (!$services->get($orderLine['item_id'] ?? null)?->hasBookingLimit()) continue;
+            if (empty($orderLine['reservation']['from']))
+                abort(422, "Please choose the time of the service");
+            if (($orderLine['count'] ?? 1) > 1)
+                abort(422, "Please add each booking of this service on its own line");
+        }
+
         $isRoom = fn($line) => $rooms->has($line['item_id'] ?? null);
 
         $roomLines = array_filter($orderLines, $isRoom);
@@ -79,7 +90,10 @@ class HotelBookingService
         return DB::transaction(function () use ($data, $business, $branchId, $save, $current) {
             $itemId = $data['reservable_id'] ?? $current?->reservable_id;
             $room = $this->lockRooms([$itemId])->first();
-            if (!$room) return $save($data);
+            if (!$room) {
+                $service = $this->lockServices([$itemId])->first();
+                return $save($service ? $this->bookServiceTime($service, $data, $business, $branchId, $current) : $data);
+            }
 
             $unit = $this->unitNumber($data['unit'] ?? null) ?? $current?->unit;
             if ($unit) $data['unit'] = $unit;
@@ -125,6 +139,65 @@ class HotelBookingService
                 $this->adjustInvoices($reservation, $difference);
             return $reservation;
         });
+    }
+
+    /** Checks a limited service has a place at the requested time, which ends after its duration. */
+    private function bookServiceTime(HotelService $service, array $data, Business $business, $branchId, ?Reservation $current): array
+    {
+        if (!$service->hasBookingLimit() || ($data['status'] ?? $current?->status) === PaymentConstants::RESERVATION_CANCELED)
+            return $data;
+
+        $from = $data['from'] ?? $current?->from;
+        if (!$from)
+            abort(422, "Please choose the time of the service");
+        $from = Carbon::parse($from, 'UTC');
+
+        // A booking that already has its place keeps it, e.g. when staff change its notes or mark it paid
+        $hasPlace = $current && $current->status !== PaymentConstants::RESERVATION_CANCELED
+            && $current->reservable_id == $service->item_id && $from->eq(Carbon::parse($current->from, 'UTC'));
+        if ($hasPlace) return $data;
+
+        if (!$this->isServiceFree($service, $from, $business, $branchId, $current?->id))
+            abort(400, "Not available, please choose different dates or try again later");
+        return ['to' => $from->copy()->addMinutes($service->duration)->format('Y-m-d H:i:s')] + $data;
+    }
+
+    /** Whether one more booking fits at every moment between the start and the end of the service. */
+    private function isServiceFree(HotelService $service, Carbon $from, Business $business, $branchId, $ignoredId = null): bool
+    {
+        $startsBefore = fn(Carbon $time) => $time->copy()->subMinutes($service->duration);
+        $starts = Reservation::where(['reservable_id' => $service->item_id, 'business_id' => $business->id, 'branch_id' => $branchId])
+            ->where('status', '!=', PaymentConstants::RESERVATION_CANCELED)
+            ->where('from', '>', $startsBefore($from))
+            ->where('from', '<', $from->copy()->addMinutes($service->duration))
+            ->when($ignoredId, fn($query) => $query->where('id', '!=', $ignoredId))
+            ->pluck('from')->map(fn($start) => Carbon::parse($start, 'UTC'));
+
+        // The number of running bookings only grows when one starts
+        $busiest = $starts->filter(fn($start) => $start->gte($from))->push($from)
+            ->max(fn($moment) => $starts->filter(fn($start) => $start->lte($moment) && $start->gt($startsBefore($moment)))->count());
+        return $busiest < $service->max_bookings;
+    }
+
+    /**
+     * Whether an item of the branch can be booked from / to (business timezone). Rooms follow the rules of
+     * a stay, limited services need a free place, everything else can always be booked.
+     */
+    public function isFree(array $data, Business $business, $branchId): bool
+    {
+        $branch = Branch::where('business_id', $business->id)->findOrFail($branchId);
+        $item = Item::with('itemable')->where(['hide' => false, 'disable_ordering' => false])
+            ->whereRelation('category', 'menu_id', $branch->menu_id)->findOrFail($data['reservable_id'] ?? null);
+        $from = businessToUtcConverter($data['from'], $business);
+
+        if ($item->itemable instanceof HotelRoom) {
+            $quote = $this->quote($item, $from, businessToUtcConverter($data['to'], $business), $business, $branchId);
+            $unit = $this->unitNumber($data['unit'] ?? null);
+            return $quote['available'] && (!$unit || in_array($unit, $quote['free_units'], true));
+        }
+        if ($item->itemable instanceof HotelService && $item->itemable->hasBookingLimit())
+            return $this->isServiceFree($item->itemable, $from, $business, $branchId);
+        return true;
     }
 
     /** The nights saved with the reservation, with the prices agreed for them. */
@@ -266,6 +339,13 @@ class HotelBookingService
     private function lockRooms(array $itemIds): Collection
     {
         return HotelRoom::whereIn('item_id', array_filter($itemIds))
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('item_id');
+    }
+
+    /** Same as lockRooms() for services; the last one is used if an item has old copies. */
+    private function lockServices(array $itemIds): Collection
+    {
+        return HotelService::whereIn('item_id', array_filter($itemIds))
             ->orderBy('id')->lockForUpdate()->get()->keyBy('item_id');
     }
 
