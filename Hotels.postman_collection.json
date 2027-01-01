@@ -195,6 +195,16 @@
       "key": "invoice_reference",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "limited_service_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "limited_service_price_id",
+      "value": "",
+      "type": "string"
     }
   ],
   "event": [
@@ -825,6 +835,67 @@
           "response": []
         },
         {
+          "name": "Create a limited service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('limited_service_id', json.id);",
+                  "pm.collectionVariables.set('limited_service_price_id', json.prices[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/business/{{business_id}}/items",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "business",
+                "{{business_id}}",
+                "items"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{owner_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": {{services_category_id}},\n  \"locales\": [\n    {\n      \"locale\": \"en\",\n      \"name\": \"Massage\"\n    }\n  ],\n  \"prices\": [\n    {\n      \"price\": 15\n    }\n  ],\n  \"itemable\": {\n    \"max_bookings\": 1,\n    \"duration\": 60\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Create the restaurant category",
           "event": [
             {
@@ -1058,6 +1129,132 @@
             },
             "auth": {
               "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Check a room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('It is free', function () { pm.expect(pm.response.json()).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "check"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservable_id\": {{room_id}},\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{check_out}} 12:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Check a service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('It is free', function () { pm.expect(pm.response.json()).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "check"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservable_id\": {{limited_service_id}},\n  \"from\": \"{{check_in}} 16:00:00\",\n  \"to\": \"{{check_in}} 17:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -1468,6 +1665,252 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{room_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 14:00:00\",\n        \"to\": \"{{check_out}} 12:00:00\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: check a full room",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "check"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservable_id\": {{room_id}},\n  \"from\": \"{{check_in}} 14:00:00\",\n  \"to\": \"{{check_out}} 12:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Book a limited service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{limited_service_id}},\n      \"price_id\": {{limited_service_price_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 16:00:00\",\n        \"to\": \"{{check_in}} 17:00:00\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: limited service is full",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_lines\": [\n    {\n      \"item_id\": {{limited_service_id}},\n      \"price_id\": {{limited_service_price_id}},\n      \"reservation\": {\n        \"from\": \"{{check_in}} 16:00:00\",\n        \"to\": \"{{check_in}} 17:00:00\"\n      }\n    }\n  ],\n  \"invoice\": {\n    \"payment_type\": \"cash\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Error: check a full service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webapp/business/{{business_id}}/branches/{{branch_id}}/reservations/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webapp",
+                "business",
+                "{{business_id}}",
+                "branches",
+                "{{branch_id}}",
+                "reservations",
+                "check"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservable_id\": {{limited_service_id}},\n  \"from\": \"{{check_in}} 16:00:00\",\n  \"to\": \"{{check_in}} 17:00:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
